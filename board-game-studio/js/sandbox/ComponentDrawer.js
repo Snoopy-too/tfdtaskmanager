@@ -21,35 +21,48 @@
             drawerEl.classList.add('hidden');
         } else {
             drawerEl.classList.remove('hidden');
-            drawerEl.innerHTML = `
-                <!-- Dual Tab Header -->
-                <div class="p-2 border-b border-slate-800 flex items-center gap-1 bg-slate-900">
-                    <button type="button" id="sbx-tab-proto" class="flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition ${ui.drawerTab === 'PROTO' ? 'bg-sky-600 text-white shadow' : 'bg-slate-950 text-slate-400 hover:text-white'}">
-                        <span>🧰</span><span>Proto Kit</span>
-                    </button>
-                    <button type="button" id="sbx-tab-project" class="flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition ${ui.drawerTab === 'PROJECT' ? 'bg-sky-600 text-white shadow' : 'bg-slate-950 text-slate-400 hover:text-white'}">
-                        <span>📁</span><span>Project</span>
-                    </button>
-                </div>
-                <!-- Scrollable Drawer Body -->
-                <div id="sbx-drawer-body" class="flex-1 overflow-y-auto p-3 space-y-4 text-xs"></div>
-            `;
+            const renderKey = `${ui.drawerTab}|${(state.seats || []).length}`;
+            const existingBody = drawerEl.querySelector('#sbx-drawer-body');
+            if (drawerEl.dataset.renderKey !== renderKey || !existingBody) {
+                const sameTab = drawerEl.dataset.lastTab === ui.drawerTab;
+                const savedScroll = (sameTab && existingBody) ? existingBody.scrollTop : 0;
+                drawerEl.dataset.renderKey = renderKey;
+                drawerEl.dataset.lastTab = ui.drawerTab;
 
-            drawerEl.querySelector('#sbx-tab-proto').onclick = () => { ui.drawerTab = 'PROTO'; store.notify(true); };
-            drawerEl.querySelector('#sbx-tab-project').onclick = () => { ui.drawerTab = 'PROJECT'; store.notify(true); };
+                drawerEl.innerHTML = `
+                    <!-- Dual Tab Header -->
+                    <div class="p-2 border-b border-slate-800 flex items-center gap-1 bg-slate-900">
+                        <button type="button" id="sbx-tab-proto" class="flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition ${ui.drawerTab === 'PROTO' ? 'bg-sky-600 text-white shadow' : 'bg-slate-950 text-slate-400 hover:text-white'}">
+                            <span>🧰</span><span>Proto Kit</span>
+                        </button>
+                        <button type="button" id="sbx-tab-project" class="flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition ${ui.drawerTab === 'PROJECT' ? 'bg-sky-600 text-white shadow' : 'bg-slate-950 text-slate-400 hover:text-white'}">
+                            <span>📁</span><span>Project</span>
+                        </button>
+                    </div>
+                    <!-- Scrollable Drawer Body -->
+                    <div id="sbx-drawer-body" class="flex-1 overflow-y-auto p-3 space-y-4 text-xs"></div>
+                `;
 
-            const bodyEl = drawerEl.querySelector('#sbx-drawer-body');
+                drawerEl.querySelector('#sbx-tab-proto').onclick = () => { ui.drawerTab = 'PROTO'; store.notify(true); };
+                drawerEl.querySelector('#sbx-tab-project').onclick = () => { ui.drawerTab = 'PROJECT'; store.notify(true); };
 
-            if (ui.drawerTab === 'PROTO') {
-                renderPrototypingTab(bodyEl, store, kit, state);
-            } else {
-                renderProjectTab(bodyEl, store, assets, state);
+                const bodyEl = drawerEl.querySelector('#sbx-drawer-body');
+                if (ui.drawerTab === 'PROTO') {
+                    renderPrototypingTab(bodyEl, store, kit, state);
+                } else {
+                    renderProjectTab(bodyEl, store, assets, state);
+                }
+                if (savedScroll > 0) {
+                    bodyEl.scrollTop = savedScroll;
+                }
             }
         }
 
         // --- Object Inspector Panel ---
         if (window.SandboxObjectInspector) {
+            const prevInspScroll = inspectorEl.scrollTop;
             window.SandboxObjectInspector.renderInspector(inspectorEl, store, state, ui);
+            inspectorEl.scrollTop = prevInspScroll;
         }
     }
 

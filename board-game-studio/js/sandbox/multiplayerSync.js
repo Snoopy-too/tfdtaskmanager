@@ -159,6 +159,8 @@
         startLivePolling();
     }
 
+    let lastRoomStatusSignature = '';
+
     async function fetchRoomStatus() {
         if (!storeRef || !bootstrapRef) return null;
         try {
@@ -170,13 +172,17 @@
             const data = await res.json();
             if (data && data.success) {
                 const ui = storeRef.getUI();
+                const members = Array.isArray(data.members) ? data.members : [];
+                const memberSig = members.map((m) => `${m.userId}:${m.name || ''}`).join(',');
+                const sig = `${Boolean(data.active)}|${data.roomCode || ''}|${data.hostUserId || ''}|${memberSig}`;
+
                 ui.roomStatus = data;
                 bootstrapRef.activeRoomExists = Boolean(data.active);
                 if (data.active) {
                     bootstrapRef.roomCode = data.roomCode || '';
                     ui.liveRoomCode = data.roomCode || ui.liveRoomCode;
                     ui.hostUserId = data.hostUserId ? Number(data.hostUserId) : ui.hostUserId;
-                    ui.roomMembers = Array.isArray(data.members) ? data.members : [];
+                    ui.roomMembers = members;
                 } else {
                     bootstrapRef.roomCode = '';
                     if (!ui.isMultiplayerActive) {
@@ -185,7 +191,10 @@
                         ui.roomMembers = [];
                     }
                 }
-                storeRef.notify(true);
+                if (sig !== lastRoomStatusSignature) {
+                    lastRoomStatusSignature = sig;
+                    storeRef.notify(true);
+                }
                 return data;
             }
         } catch (_) {
@@ -289,6 +298,7 @@
         const data = await res.json();
         if (data && data.success) {
             stopLivePolling();
+            lastRoomStatusSignature = '';
             bootstrapRef.activeRoomExists = false;
             bootstrapRef.roomCode = '';
             const ui = storeRef.getUI();

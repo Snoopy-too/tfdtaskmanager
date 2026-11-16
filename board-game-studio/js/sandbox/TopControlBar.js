@@ -124,12 +124,18 @@
         const bannerEl = document.getElementById('sbx-room-banner');
         if (bannerEl) {
             if (!isLive && roomAvailable) {
+                const roomHostId = (ui.roomStatus && ui.roomStatus.hostUserId) || bootstrap.hostUserId || null;
+                const statusMembers = (ui.roomStatus && Array.isArray(ui.roomStatus.members)) ? ui.roomStatus.members : [];
+                const hostOnline = roomHostId !== null && statusMembers.some((m) => Number(m.userId) === Number(roomHostId));
+                const canCloseRoom = (roomHostId !== null && Number(roomHostId) === Number(bootstrap.currentUserId)) || !hostOnline;
+
                 bannerEl.innerHTML = `
                     <div class="bg-emerald-500/10 border-b border-emerald-500/30 text-emerald-200 px-4 py-1.5 text-xs flex items-center justify-between gap-3">
-                        <span><strong>Live Room Active:</strong> Code <span class="font-mono font-bold text-white">${escapeHtml(availableCode)}</span> hosted by <strong>${escapeHtml(roomHostName)}</strong>.</span>
-                        <div class="flex items-center gap-3">
+                        <span><strong>Live Room Active:</strong> Code <span class="font-mono font-bold text-white">${escapeHtml(availableCode)}</span> hosted by <strong>${escapeHtml(roomHostName)}</strong>${!hostOnline ? ' <span class="text-amber-300">(Host offline)</span>' : ''}.</span>
+                        <div class="flex items-center gap-2">
                             <button type="button" id="sbx-banner-join-btn" class="px-2.5 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">Join Live Room</button>
-                            <a href="sandboxes.php?project_id=${Number(bootstrap.projectId)}" class="underline hover:text-white">Back to Sandboxes</a>
+                            ${canCloseRoom ? '<button type="button" id="sbx-banner-end-btn" class="px-2.5 py-0.5 rounded-lg bg-rose-600/85 hover:bg-rose-500 text-white font-bold transition">Close Room</button>' : ''}
+                            <a href="sandboxes.php?project_id=${Number(bootstrap.projectId)}" class="underline hover:text-white ml-1">Back to Sandboxes</a>
                         </div>
                     </div>
                 `;
@@ -137,6 +143,18 @@
                 if (joinBannerBtn) {
                     joinBannerBtn.onclick = () => {
                         if (window.SandboxMultiplayer) window.SandboxMultiplayer.joinRoom();
+                    };
+                }
+                const endBannerBtn = bannerEl.querySelector('#sbx-banner-end-btn');
+                if (endBannerBtn) {
+                    endBannerBtn.onclick = async () => {
+                        if (!window.confirm('Close this active live room for all players?')) return;
+                        if (window.SandboxMultiplayer) {
+                            const res = await window.SandboxMultiplayer.endRoom();
+                            if (res && !res.success && res.error) {
+                                window.alert(res.error);
+                            }
+                        }
                     };
                 }
             } else if (!isLive && bootstrap.isLockedByOther) {

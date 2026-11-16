@@ -163,7 +163,12 @@ if ($activeProject) {
                     <?php
                     $lockedByOther = $sbx->isLockedByOther($currentUserId);
                     $activeRoom = $activeRooms[(int)$sbx->id] ?? null;
-                    $activeMemberCount = $activeRoom !== null ? count($sandboxService->prunePresence($activeRoom['presenceState'])['members']) : 0;
+                    $activeMembers = $activeRoom !== null ? $sandboxService->prunePresence($activeRoom['presenceState'])['members'] : [];
+                    $activeMemberCount = count($activeMembers);
+                    $canCloseActiveRoom = $activeRoom !== null && (
+                        (int)($activeRoom['hostUserId'] ?? 0) === $currentUserId
+                        || !isset($activeMembers[(string)($activeRoom['hostUserId'] ?? '')])
+                    );
                     $publication = $publications[(int)$sbx->id] ?? null;
                     ?>
                     <div data-sandbox-card="<?php echo (int)$sbx->id; ?>" data-has-publication="<?php echo $publication !== null ? '1' : '0'; ?>" class="bg-slate-900 border <?php echo $activeRoom !== null ? 'border-emerald-500/40' : ($publication !== null ? 'border-amber-500/40' : 'border-slate-800/80'); ?> p-5 rounded-2xl flex flex-col justify-between hover:border-slate-700/80 transition">
@@ -208,6 +213,9 @@ if ($activeProject) {
                                     Host Live Session
                                 </a>
                             <?php endif; ?>
+                            <button type="button" data-sbx-end-room="<?php echo (int)$sbx->id; ?>" class="<?php echo $canCloseActiveRoom ? '' : 'hidden'; ?> text-xs font-bold text-rose-300 bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/30 px-2.5 py-1.5 rounded-lg transition">
+                                End Room
+                            </button>
                             <form method="POST" class="m-0 ml-auto" onsubmit="return showCustomConfirm('Delete this sandbox and its saved table? This cannot be undone.', this);">
                                 <input type="hidden" name="csrf_token" value="<?php echo SecurityHelper::escape($csrfToken); ?>">
                                 <input type="hidden" name="action" value="delete_sandbox">
@@ -254,9 +262,37 @@ if ($activeProject) {
                 document.getElementById('btn-cancel-create-sandbox').addEventListener('click', () => dialog.close());
 
                 const projectId = <?php echo (int)$activeProjectId; ?>;
+                const currentUserId = <?php echo (int)$currentUserId; ?>;
                 const csrfToken = <?php echo json_encode($csrfToken, JSON_HEX_TAG | JSON_HEX_AMP); ?>;
                 const cards = Array.from(document.querySelectorAll('[data-sandbox-card]'));
                 if (!cards.length) return;
+
+                cards.forEach((card) => {
+                    const endBtn = card.querySelector('[data-sbx-end-room]');
+                    if (!endBtn) return;
+                    endBtn.addEventListener('click', async () => {
+                        const sbxId = endBtn.getAttribute('data-sbx-end-room');
+                        if (!sbxId || !window.confirm('End this active live room for all players?')) return;
+                        endBtn.disabled = true;
+                        try {
+                            const fd = new FormData();
+                            fd.append('action', 'end_sandbox_room');
+                            fd.append('sandbox_id', sbxId);
+                            fd.append('csrf_token', csrfToken);
+                            const res = await fetch('api.php', { method: 'POST', body: fd });
+                            const data = await res.json();
+                            if (data && data.success) {
+                                await refreshLiveRooms();
+                            } else {
+                                window.alert((data && data.error) || 'Could not end live room.');
+                            }
+                        } catch (_) {
+                            window.alert('Network error ending live room.');
+                        } finally {
+                            endBtn.disabled = false;
+                        }
+                    });
+                });
 
                 function applyRoomsSnapshot(rooms) {
                     cards.forEach((card) => {
@@ -266,6 +302,7 @@ if ($activeProject) {
                         const badgeEl = card.querySelector('[data-sbx-room-badge]');
                         const hostEl = card.querySelector('[data-sbx-room-host]');
                         const actionEl = card.querySelector('[data-sbx-room-action]');
+                        const endBtn = card.querySelector('[data-sbx-end-room]');
 
                         card.classList.remove('border-emerald-500/40', 'border-amber-500/40', 'border-slate-800/80');
                         if (room) {
@@ -284,6 +321,10 @@ if ($activeProject) {
                                 actionEl.textContent = 'Join Live Room';
                                 actionEl.className = 'text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 rounded-lg transition';
                             }
+                            if (endBtn) {
+                                const canClose = Number(room.hostUserId) === currentUserId || !room.hostOnline;
+                                endBtn.classList.toggle('hidden', !canClose);
+                            }
                         } else {
                             card.classList.add(hasPub ? 'border-amber-500/40' : 'border-slate-800/80');
                             if (badgeEl) {
@@ -298,6 +339,9 @@ if ($activeProject) {
                                 actionEl.href = `sandbox.php?id=${encodeURIComponent(sbxId)}&host=1`;
                                 actionEl.textContent = 'Host Live Session';
                                 actionEl.className = 'text-xs font-semibold text-emerald-400 hover:text-emerald-300 bg-emerald-500/5 hover:bg-emerald-500/10 px-3 py-1.5 rounded-lg border border-emerald-500/20 transition';
+                            }
+                            if (endBtn) {
+                                endBtn.classList.add('hidden');
                             }
                         }
                     });

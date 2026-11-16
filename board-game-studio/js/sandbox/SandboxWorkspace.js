@@ -306,6 +306,8 @@
         const members = isLive
             ? (Array.isArray(ui.roomMembers) ? ui.roomMembers : [])
             : (roomStatus && Array.isArray(roomStatus.members) ? roomStatus.members : []);
+        const hostOnline = hostId !== null && members.some((m) => Number(m.userId) === Number(hostId));
+        const canCloseRemoteRoom = (hostId !== null && Number(hostId) === currentUserId) || !hostOnline;
         const displaySeats = isLive
             ? (state.seats || [])
             : (remoteActive && roomStatus && Array.isArray(roomStatus.seats) ? roomStatus.seats : (state.seats || []));
@@ -345,6 +347,7 @@
                         ` : ''}
                     ` : (remoteActive ? `
                         <button type="button" id="sbx-join-room-btn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">Join Live Room</button>
+                        ${canCloseRemoteRoom ? '<button type="button" id="sbx-end-room-btn" class="px-3 py-2 rounded-xl bg-rose-600/80 hover:bg-rose-500 text-white font-bold">End Room</button>' : ''}
                     ` : `
                         <button type="button" id="sbx-host-room-btn" class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold">Start Live Room</button>
                     `)}

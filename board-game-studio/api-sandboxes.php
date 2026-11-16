@@ -65,6 +65,7 @@ function handleSandboxApiAction(string $action, string $method, BgSandboxService
                 'roomCode' => (string)$room['roomCode'],
                 'hostUserId' => (int)$room['hostUserId'],
                 'hostUserName' => (string)$room['hostUserName'],
+                'hostOnline' => isset($presence['members'][(string)$room['hostUserId']]),
                 'memberCount' => count($presence['members'] ?? []),
                 'version' => (int)$room['version'],
             ];
