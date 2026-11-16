@@ -7,12 +7,25 @@
     const Z_TIERS = {
         BOARD: { min: 100, max: 199 },
         ZONE: { min: 200, max: 299 },
+        LABEL: { min: 200, max: 299 },
         DECK: { min: 300, max: 499 },
         CARD: { min: 300, max: 499 },
         TOKEN: { min: 500, max: 699 },
         SPAWNER: { min: 500, max: 699 },
+        BAG: { min: 500, max: 699 },
         DIE: { min: 500, max: 699 },
         DRAG: { min: 900, max: 999 }
+    };
+
+    const ZONE_TYPE_META = {
+        MARKET_RIVER: { label: 'Market River', color: '#6366F1', icon: '🏪' },
+        DISCARD: { label: 'Discard Tray', color: '#F43F5E', icon: '🗑' },
+        SNAP_ZONE: { label: 'Tableau Slots', color: '#0EA5E9', icon: '📥' },
+        PLAYER_AREA: { label: 'Player Play Area', color: '#38BDF8', icon: '👤' },
+        GROUP_AREA: { label: 'Group / Shared Play Area', color: '#10B981', icon: '🌐' },
+        SPLAY_ZONE: { label: 'Splay / Cascade Stack', color: '#8B5CF6', icon: '🃏' },
+        SECRET_REVEAL: { label: 'Secret Reveal Zone', color: '#F59E0B', icon: '🎭' },
+        PRIVATE_SHIELD: { label: 'Private Player Shield', color: '#EC4899', icon: '🛡' }
     };
 
     const SEAT_COLORS = ['#E53935', '#1E88E5', '#43A047', '#FDD835', '#8E24AA', '#FB8C00'];
@@ -146,6 +159,7 @@
 
     window.SandboxSchema = {
         Z_TIERS,
+        ZONE_TYPE_META,
         SEAT_COLORS,
         escapeHtml,
         clampZ,

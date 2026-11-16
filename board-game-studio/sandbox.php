@@ -461,6 +461,7 @@ require_once __DIR__ . '/../templates/header.php';
 <script src="js/sandbox/GhostCursorsOverlay.js?v=<?php echo file_exists(__DIR__ . '/js/sandbox/GhostCursorsOverlay.js') ? filemtime(__DIR__ . '/js/sandbox/GhostCursorsOverlay.js') : '1'; ?>"></script>
 <script src="js/sandbox/SandboxCanvas.js?v=<?php echo file_exists(__DIR__ . '/js/sandbox/SandboxCanvas.js') ? filemtime(__DIR__ . '/js/sandbox/SandboxCanvas.js') : '1'; ?>"></script>
 <script src="js/sandbox/TopControlBar.js?v=<?php echo file_exists(__DIR__ . '/js/sandbox/TopControlBar.js') ? filemtime(__DIR__ . '/js/sandbox/TopControlBar.js') : '1'; ?>"></script>
+<script src="js/sandbox/ObjectInspector.js?v=<?php echo file_exists(__DIR__ . '/js/sandbox/ObjectInspector.js') ? filemtime(__DIR__ . '/js/sandbox/ObjectInspector.js') : '1'; ?>"></script>
 <script src="js/sandbox/ComponentDrawer.js?v=<?php echo file_exists(__DIR__ . '/js/sandbox/ComponentDrawer.js') ? filemtime(__DIR__ . '/js/sandbox/ComponentDrawer.js') : '1'; ?>"></script>
 <script src="js/sandbox/PlayerHandTray.js?v=<?php echo file_exists(__DIR__ . '/js/sandbox/PlayerHandTray.js') ? filemtime(__DIR__ . '/js/sandbox/PlayerHandTray.js') : '1'; ?>"></script>
 <script src="js/sandbox/ResourceDashboard.js?v=<?php echo file_exists(__DIR__ . '/js/sandbox/ResourceDashboard.js') ? filemtime(__DIR__ . '/js/sandbox/ResourceDashboard.js') : '1'; ?>"></script>

@@ -140,6 +140,10 @@ final class BgSandboxService
                     $cards = array_values($obj['cardIds']);
                     shuffle($cards);
                     $snapshot['boardObjects'][$id]['cardIds'] = $cards;
+                } elseif (($obj['type'] ?? '') === 'BAG' && !empty($obj['autoShuffleOnReset']) && !empty($obj['itemIds']) && is_array($obj['itemIds'])) {
+                    $items = array_values($obj['itemIds']);
+                    shuffle($items);
+                    $snapshot['boardObjects'][$id]['itemIds'] = $items;
                 }
             }
         }
@@ -161,6 +165,7 @@ final class BgSandboxService
         }
 
         $deckCardIds = [];
+        $bagItemIds = [];
         $handOwnerByCard = [];
         foreach (($state['seats'] ?? []) as $seat) {
             $sIdx = (int)($seat['seatIndex'] ?? 0);
@@ -173,33 +178,78 @@ final class BgSandboxService
                 foreach (($obj['cardIds'] ?? []) as $cid) {
                     $deckCardIds[(string)$cid] = empty($obj['faceUp']);
                 }
+            } elseif (($obj['type'] ?? '') === 'BAG') {
+                foreach (($obj['itemIds'] ?? []) as $iid) {
+                    $bagItemIds[(string)$iid] = true;
+                }
             }
         }
 
+        $shieldZones = array_values(array_filter(
+            is_array($state['zones'] ?? null) ? $state['zones'] : [],
+            fn (mixed $z): bool => is_array($z) && ($z['type'] ?? '') === 'PRIVATE_SHIELD' && isset($z['ownerSeat'])
+        ));
+
+        $shieldOwnerForObj = static function (array $obj) use ($shieldZones): ?int {
+            if ($shieldZones === []) return null;
+            $cx = (float)($obj['x'] ?? 0) + ((float)($obj['width'] ?? 80) / 2);
+            $cy = (float)($obj['y'] ?? 0) + ((float)($obj['height'] ?? 80) / 2);
+            foreach ($shieldZones as $z) {
+                $zx = (float)($z['x'] ?? 0);
+                $zy = (float)($z['y'] ?? 0);
+                $zw = (float)($z['width'] ?? 0);
+                $zh = (float)($z['height'] ?? 0);
+                if ($cx >= $zx && $cx <= ($zx + $zw) && $cy >= $zy && $cy <= ($zy + $zh)) {
+                    return (int)$z['ownerSeat'];
+                }
+            }
+            return null;
+        };
+
         foreach (($state['boardObjects'] ?? []) as $id => $obj) {
-            if (($obj['type'] ?? '') !== 'CARD') {
-                continue;
-            }
-            $peekingIds = is_array($obj['peekingUserIds'] ?? null) ? $obj['peekingUserIds'] : [];
-            $isPeeking = in_array($viewerUserId, $peekingIds, true);
-            $inHandOf = $handOwnerByCard[$id] ?? ($obj['ownerSeat'] ?? null);
-            $inFaceDownDeck = $deckCardIds[$id] ?? false;
-            $faceUp = !empty($obj['faceUp']);
+            $type = $obj['type'] ?? '';
+            if ($type === 'CARD') {
+                $peekingIds = is_array($obj['peekingUserIds'] ?? null) ? $obj['peekingUserIds'] : [];
+                $isPeeking = in_array($viewerUserId, $peekingIds, true);
+                $inHandOf = $handOwnerByCard[$id] ?? ($obj['ownerSeat'] ?? null);
+                $inFaceDownDeck = $deckCardIds[$id] ?? false;
+                $inBag = $bagItemIds[$id] ?? false;
+                $shieldOwner = $shieldOwnerForObj($obj);
+                $faceUp = !empty($obj['faceUp']);
 
-            $visible = false;
-            if ($inHandOf !== null) {
-                $visible = ($viewerSeat !== null && (int)$inHandOf === $viewerSeat);
-            } elseif ($inFaceDownDeck) {
-                $visible = $isPeeking;
-            } else {
-                $visible = $faceUp || $isPeeking;
-            }
+                $visible = false;
+                if ($inHandOf !== null) {
+                    $visible = ($viewerSeat !== null && (int)$inHandOf === $viewerSeat);
+                } elseif ($shieldOwner !== null) {
+                    $visible = ($viewerSeat !== null && $shieldOwner === $viewerSeat);
+                } elseif ($inFaceDownDeck || $inBag) {
+                    $visible = $isPeeking;
+                } else {
+                    $visible = $faceUp || $isPeeking;
+                }
 
-            if (!$visible) {
-                $state['boardObjects'][$id]['frontImageUrl'] = null;
-                $state['boardObjects'][$id]['name'] = 'Hidden Card';
-                $state['boardObjects'][$id]['metadata'] = [];
-                $state['boardObjects'][$id]['rowData'] = [];
+                if (!$visible) {
+                    $state['boardObjects'][$id]['frontImageUrl'] = null;
+                    $state['boardObjects'][$id]['name'] = 'Hidden Card';
+                    $state['boardObjects'][$id]['metadata'] = [];
+                    $state['boardObjects'][$id]['rowData'] = [];
+                }
+            } elseif ($type === 'TOKEN') {
+                $shieldOwner = $shieldOwnerForObj($obj);
+                $inBag = $bagItemIds[$id] ?? false;
+                $faceUp = !array_key_exists('faceUp', $obj) || !empty($obj['faceUp']);
+                $visible = true;
+                if ($inBag) {
+                    $visible = false;
+                } elseif ($shieldOwner !== null) {
+                    $visible = ($viewerSeat !== null && $shieldOwner === $viewerSeat);
+                } elseif (!$faceUp) {
+                    $visible = false;
+                }
+                if (!$visible) {
+                    $state['boardObjects'][$id]['imageUrl'] = null;
+                    $state['boardObjects'][$id]['name'] = 'Hidden Token';
+                }
             }
         }
 
@@ -664,32 +714,43 @@ final class BgSandboxService
     private function syncTuckedChildrenPositions(array &$boardObjects, string $parentId): void
     {
         $parent = $boardObjects[$parentId] ?? null;
-        if (!is_array($parent) || empty($parent['tuckedChildren']) || !is_array($parent['tuckedChildren'])) {
+        if (!is_array($parent)) {
             return;
         }
         $px = (float)($parent['x'] ?? 0);
         $py = (float)($parent['y'] ?? 0);
         $pz = (int)($parent['zIndex'] ?? 350);
-        foreach ($parent['tuckedChildren'] as $i => $tc) {
-            if (!is_array($tc)) {
-                continue;
+
+        if (!empty($parent['tuckedChildren']) && is_array($parent['tuckedChildren'])) {
+            foreach ($parent['tuckedChildren'] as $i => $tc) {
+                if (!is_array($tc)) {
+                    continue;
+                }
+                $cid = (string)($tc['cardId'] ?? '');
+                if ($cid === '' || !isset($boardObjects[$cid]) || !is_array($boardObjects[$cid])) {
+                    continue;
+                }
+                $offsetX = (float)($tc['offsetX'] ?? 0);
+                $offsetY = (float)($tc['offsetY'] ?? (-35 * ($i + 1)));
+                $zOffset = (int)($tc['zIndexOffset'] ?? -($i + 1));
+                $boardObjects[$cid]['parentId'] = $parentId;
+                $boardObjects[$cid]['x'] = round($px + $offsetX, 2);
+                $boardObjects[$cid]['y'] = round($py + $offsetY, 2);
+                $boardObjects[$cid]['zIndex'] = SandboxObjectType::Card->clampZ($pz + $zOffset);
             }
-            $cid = (string)($tc['cardId'] ?? '');
-            if ($cid === '' || !isset($boardObjects[$cid]) || !is_array($boardObjects[$cid])) {
-                continue;
+        }
+
+        // Also sync any tokens riding on top of this parent card
+        foreach ($boardObjects as $tid => $tok) {
+            if (is_array($tok) && ($tok['type'] ?? '') === 'TOKEN' && ($tok['parentId'] ?? null) === $parentId) {
+                $boardObjects[$tid]['x'] = round($px + (float)($tok['offsetX'] ?? 0), 2);
+                $boardObjects[$tid]['y'] = round($py + (float)($tok['offsetY'] ?? 0), 2);
             }
-            $offsetX = (float)($tc['offsetX'] ?? 0);
-            $offsetY = (float)($tc['offsetY'] ?? (-35 * ($i + 1)));
-            $zOffset = (int)($tc['zIndexOffset'] ?? -($i + 1));
-            $boardObjects[$cid]['parentId'] = $parentId;
-            $boardObjects[$cid]['x'] = round($px + $offsetX, 2);
-            $boardObjects[$cid]['y'] = round($py + $offsetY, 2);
-            $boardObjects[$cid]['zIndex'] = SandboxObjectType::Card->clampZ($pz + $zOffset);
         }
     }
 
     /**
-     * Prevents a non-omniscient client from overwriting hidden cards with redacted placeholders.
+     * Prevents a non-omniscient client from overwriting hidden cards/tokens with redacted placeholders.
      *
      * @param array<string,mixed> $incoming
      * @param array<string,mixed> $existing
@@ -699,23 +760,28 @@ final class BgSandboxService
     {
         $existingObjects = is_array($existing['boardObjects'] ?? null) ? $existing['boardObjects'] : [];
         foreach (($incoming['boardObjects'] ?? []) as $id => $obj) {
-            if (($obj['type'] ?? '') !== 'CARD') {
-                continue;
-            }
+            $type = $obj['type'] ?? '';
             $prev = $existingObjects[$id] ?? null;
-            if (!is_array($prev) || ($prev['type'] ?? '') !== 'CARD') {
+            if (!is_array($prev)) {
                 continue;
             }
-            $looksRedacted = ($obj['name'] ?? '') === 'Hidden Card'
-                && empty($obj['frontImageUrl'])
-                && empty($obj['metadata'])
-                && empty($obj['rowData']);
-            if ($looksRedacted && ($prev['name'] ?? '') !== 'Hidden Card') {
-                $incoming['boardObjects'][$id]['name'] = $prev['name'];
-                $incoming['boardObjects'][$id]['frontImageUrl'] = $prev['frontImageUrl'] ?? null;
-                $incoming['boardObjects'][$id]['metadata'] = $prev['metadata'] ?? [];
-                if (array_key_exists('rowData', $prev)) {
-                    $incoming['boardObjects'][$id]['rowData'] = $prev['rowData'];
+            if ($type === 'CARD' && ($prev['type'] ?? '') === 'CARD') {
+                $looksRedacted = ($obj['name'] ?? '') === 'Hidden Card'
+                    && empty($obj['frontImageUrl'])
+                    && empty($obj['metadata'])
+                    && empty($obj['rowData']);
+                if ($looksRedacted && ($prev['name'] ?? '') !== 'Hidden Card') {
+                    $incoming['boardObjects'][$id]['name'] = $prev['name'];
+                    $incoming['boardObjects'][$id]['frontImageUrl'] = $prev['frontImageUrl'] ?? null;
+                    $incoming['boardObjects'][$id]['metadata'] = $prev['metadata'] ?? [];
+                    if (array_key_exists('rowData', $prev)) {
+                        $incoming['boardObjects'][$id]['rowData'] = $prev['rowData'];
+                    }
+                }
+            } elseif ($type === 'TOKEN' && ($prev['type'] ?? '') === 'TOKEN') {
+                if (($obj['name'] ?? '') === 'Hidden Token' && empty($obj['imageUrl']) && ($prev['name'] ?? '') !== 'Hidden Token') {
+                    $incoming['boardObjects'][$id]['name'] = $prev['name'];
+                    $incoming['boardObjects'][$id]['imageUrl'] = $prev['imageUrl'] ?? null;
                 }
             }
         }

@@ -5,7 +5,7 @@
     'use strict';
 
     const { cloneDeep, uid, clampZ, nextZInTier, SEAT_COLORS, playSound } = window.SandboxSchema;
-    const MAX_HISTORY = 5;
+    const MAX_HISTORY = 30;
 
     function createStore(bootstrap) {
         const init = cloneDeep(bootstrap.initialState || {});
@@ -44,9 +44,13 @@
             activeViewerSeat: bootstrap.assignedSeat ? Number(bootstrap.assignedSeat) : 1,
             godMode: false,
             selectedIds: [],
+            selectedZoneId: null,
             hoveredId: null,
+            hoveredHandCardId: null,
             snapPointToolBoardId: null,
             tuckHighlightParentId: null,
+            rulerActive: false,
+            playModeAllowDelete: false,
             saveStatus: bootstrap.isMultiplayerActive ? 'Synced to room' : 'Saved',
             hasStartingSnapshot: Boolean(bootstrap.hasStartingSnapshot),
             liveRoomCode: bootstrap.roomCode || null,
@@ -210,11 +214,32 @@
         function replenishMarketRivers() {
             let changed = false;
             (state.zones || []).forEach((zone) => {
-                if (zone.type !== 'MARKET_RIVER' || !zone.autoReplenish || !zone.sourceDeckId) return;
-                const deck = state.boardObjects[zone.sourceDeckId];
-                if (!deck || deck.type !== 'DECK' || !Array.isArray(deck.cardIds) || !deck.cardIds.length) return;
+                if (zone.type !== 'MARKET_RIVER') return;
                 const slots = Math.max(1, Number(zone.slots) || 4);
                 const slotW = zone.width / slots;
+
+                if (zone.autoSlide) {
+                    const inZone = Object.values(state.boardObjects).filter((o) => {
+                        if (!o || o.type !== 'CARD' || o.ownerSeat !== null || o.parentId) return false;
+                        const ocx = (o.x || 0) + (o.width || 140) / 2;
+                        const ocy = (o.y || 0) + (o.height || 200) / 2;
+                        return ocx >= zone.x && ocx <= zone.x + zone.width && ocy >= zone.y && ocy <= zone.y + zone.height;
+                    }).sort((a, b) => (a.x || 0) - (b.x || 0));
+
+                    inZone.slice(0, slots).forEach((card, idx) => {
+                        const targetX = Math.round(zone.x + idx * slotW + (slotW - (card.width || 140)) / 2);
+                        const targetY = Math.round(zone.y + (zone.height - (card.height || 200)) / 2);
+                        if (Math.abs((card.x || 0) - targetX) > 2 || Math.abs((card.y || 0) - targetY) > 2) {
+                            card.x = targetX;
+                            card.y = targetY;
+                            changed = true;
+                        }
+                    });
+                }
+
+                if (!zone.autoReplenish || !zone.sourceDeckId) return;
+                const deck = state.boardObjects[zone.sourceDeckId];
+                if (!deck || deck.type !== 'DECK' || !Array.isArray(deck.cardIds) || !deck.cardIds.length) return;
                 for (let s = 0; s < slots && deck.cardIds.length > 0; s++) {
                     const slotMinX = zone.x + s * slotW;
                     const slotMaxX = slotMinX + slotW;
@@ -222,7 +247,7 @@
                     if (!occupied) {
                         const card = state.boardObjects[deck.cardIds.shift()];
                         if (card) {
-                            card.ownerSeat = null; card.parentId = null; card.faceUp = true; card.isTapped = false;
+                            card.ownerSeat = null; card.parentId = null; card.faceUp = !zone.faceDownByDefault; card.isTapped = false;
                             card.x = Math.round(slotMinX + (slotW - (card.width || 140)) / 2);
                             card.y = Math.round(zone.y + (zone.height - (card.height || 200)) / 2);
                             card.zIndex = nextZInTier(state.boardObjects, 'CARD');
@@ -276,16 +301,22 @@
                 notify();
             },
             setViewerSeat(seatIdx, godMode = false) { ui.godMode = Boolean(godMode); if (!godMode && seatIdx) ui.activeViewerSeat = Number(seatIdx); notify(true); },
-            setSelected(ids) { ui.selectedIds = Array.isArray(ids) ? ids : []; notify(true); },
+            setSelected(ids) { ui.selectedIds = Array.isArray(ids) ? ids : []; if (ui.selectedIds.length > 0) ui.selectedZoneId = null; notify(true); },
+            setSelectedZone(zoneId) { ui.selectedZoneId = zoneId || null; if (zoneId) ui.selectedIds = []; notify(true); },
             setHovered(id) { ui.hoveredId = id || null; },
+            setHoveredHandCard(id) { ui.hoveredHandCardId = id || null; },
             spawnObject(objSpec) {
                 pushHistory();
                 const id = objSpec.id || uid('inst_' + (objSpec.type || 'obj').toLowerCase());
                 const type = objSpec.type || 'TOKEN';
                 const obj = Object.assign({ id, type, x: Math.round(objSpec.x || 0), y: Math.round(objSpec.y || 0), width: objSpec.width || 100, height: objSpec.height || 100, rotation: 0, isLocked: type === 'BOARD' ? Boolean(objSpec.isLocked) : false, zIndex: nextZInTier(state.boardObjects, type) }, objSpec, { id });
+                if (type === 'TOKEN' && obj.faceUp === undefined) obj.faceUp = true;
+                if (type === 'TOKEN' && obj.count === undefined) obj.count = 1;
+                if (type === 'BAG' && !Array.isArray(obj.itemIds)) obj.itemIds = [];
                 obj.zIndex = clampZ(type, obj.zIndex);
                 state.boardObjects[id] = obj;
                 ui.selectedIds = [id];
+                ui.selectedZoneId = null;
                 logEvent(`Spawned ${obj.name || obj.type}.`);
                 notify();
                 return obj;
@@ -310,7 +341,8 @@
                         metadata: c.metadata || {}, x: spawnX, y: spawnY,
                         width: batch.width || 140, height: batch.height || 200, zIndex: 310,
                         rotation: 0, isTapped: false, faceUp: false, ownerSeat: null,
-                        parentId: null, tuckedChildren: [], peekingUserIds: [], isLocked: false
+                        parentId: null, tuckedChildren: [], peekingUserIds: [], isLocked: false,
+                        sourceDeckId: deckId
                     };
                     return cid;
                 });
@@ -322,6 +354,7 @@
                     cardIds, autoShuffleOnReset: true, linkedDiscardId: null
                 };
                 ui.selectedIds = [deckId];
+                ui.selectedZoneId = null;
                 logEvent(`Imported deck "${batch.name}" (${cardIds.length} cards).`);
                 notify();
             },
@@ -329,12 +362,17 @@
                 pushHistory();
                 const z = Object.assign({
                     id: uid('zone'), type: 'MARKET_RIVER', name: 'Market River',
-                    x: 200, y: -150, width: 620, height: 220, sourceDeckId: null, slots: 4, autoReplenish: true
+                    x: 200, y: -150, width: 620, height: 220, sourceDeckId: null, slots: 4,
+                    autoReplenish: false, autoSlide: false, ownerSeat: null,
+                    splayDirection: 'NONE', splayOffset: 36, faceDownByDefault: false, color: null, isLocked: false
                 }, zoneSpec);
                 state.zones.push(z);
+                ui.selectedZoneId = z.id;
+                ui.selectedIds = [];
                 replenishMarketRivers();
                 logEvent(`Placed zone "${z.name}".`);
                 notify();
+                return z;
             },
             deleteObjects(ids) {
                 if (!ids || !ids.length) return;
@@ -347,9 +385,19 @@
                         (obj.tuckedChildren || []).forEach((tc) => {
                             if (state.boardObjects[tc.cardId]) state.boardObjects[tc.cardId].parentId = null;
                         });
+                        // Detach any tokens sitting on this card
+                        Object.values(state.boardObjects).forEach((o) => {
+                            if (o && o.type === 'TOKEN' && o.parentId === id) {
+                                o.parentId = null; delete o.offsetX; delete o.offsetY;
+                            }
+                        });
                     }
                     delete state.boardObjects[id];
                     state.seats.forEach((s) => { s.handCardIds = (s.handCardIds || []).filter((cid) => cid !== id); });
+                    Object.values(state.boardObjects).forEach((o) => {
+                        if (o && o.type === 'DECK' && Array.isArray(o.cardIds)) o.cardIds = o.cardIds.filter((cid) => cid !== id);
+                        if (o && o.type === 'BAG' && Array.isArray(o.itemIds)) o.itemIds = o.itemIds.filter((iid) => iid !== id);
+                    });
                 });
                 ui.selectedIds = [];
                 replenishMarketRivers();
@@ -368,7 +416,9 @@
                 pushHistory();
                 targetIds.forEach((id) => {
                     const o = state.boardObjects[id];
-                    if (o && (o.type === 'CARD' || o.type === 'DECK')) o.faceUp = !o.faceUp;
+                    if (o && (o.type === 'CARD' || o.type === 'DECK' || o.type === 'TOKEN')) {
+                        o.faceUp = o.faceUp === false ? true : !o.faceUp;
+                    }
                 });
                 playSound('flip');
                 logEvent(`Flipped ${targetIds.length} component(s).`);
@@ -441,6 +491,7 @@
                     const card = state.boardObjects[cardId];
                     if (card) {
                         card.ownerSeat = seat.seatIndex; card.parentId = null; card.isTapped = false; card.faceUp = true;
+                        card.sourceDeckId = deck.id;
                         if (!seat.handCardIds.includes(cardId)) seat.handCardIds.push(cardId);
                     }
                 }
@@ -457,9 +508,434 @@
                 card.ownerSeat = null; card.faceUp = Boolean(faceUp); card.isTapped = false; card.rotation = 0;
                 const snapped = window.SandboxSnapEngine.computeSnap(state, card, worldX, worldY);
                 card.x = snapped.x; card.y = snapped.y;
+                if (Number.isFinite(snapped.snapRotation)) card.rotation = snapped.snapRotation;
                 card.zIndex = nextZInTier(state.boardObjects, 'CARD');
                 playSound('flip');
                 logEvent(`Played "${faceUp ? (card.name || 'Card') : 'a face-down card'}" to the table.`);
+                notify();
+            },
+            playCardToTarget(cardId, targetKind = 'PLAYER', faceUp = true) {
+                const card = state.boardObjects[cardId];
+                if (!card) return;
+                const seatIdx = ui.activeViewerSeat || 1;
+                const seat = state.seats.find((s) => s.seatIndex === seatIdx) || state.seats[0];
+                pushHistory();
+                state.seats.forEach((s) => { s.handCardIds = (s.handCardIds || []).filter((id) => id !== cardId); });
+                card.ownerSeat = null; card.isTapped = false; card.rotation = 0;
+
+                let destZone = null;
+                if (targetKind === 'PLAYER') {
+                    destZone = (state.zones || []).find((z) => z.ownerSeat === seatIdx && ['PLAYER_AREA', 'SPLAY_ZONE', 'SNAP_ZONE', 'PRIVATE_SHIELD'].includes(z.type))
+                        || (state.zones || []).find((z) => z.ownerSeat === seatIdx);
+                } else {
+                    destZone = (state.zones || []).find((z) => z.ownerSeat === null && ['GROUP_AREA', 'SECRET_REVEAL', 'SPLAY_ZONE', 'SNAP_ZONE'].includes(z.type));
+                }
+
+                if (destZone) {
+                    const pos = window.SandboxSnapEngine.findNextOpenZoneSlot(state, destZone, card);
+                    card.x = pos.x;
+                    card.y = pos.y;
+                    card.faceUp = destZone.faceDownByDefault ? false : Boolean(faceUp);
+                    card.zIndex = nextZInTier(state.boardObjects, 'CARD');
+                    playSound('flip');
+                    logEvent(`${seat ? seat.playerName : 'Player'} played "${card.faceUp ? (card.name || 'Card') : 'a face-down card'}" to "${destZone.name}".`);
+                    notify();
+                    return;
+                }
+
+                // Fallback: look for seat-owned or shared radial snap points
+                const boards = Object.values(state.boardObjects || {}).filter((o) => o && o.type === 'BOARD');
+                for (let i = 0; i < boards.length; i++) {
+                    const b = boards[i];
+                    const pts = Array.isArray(b.snapPoints) ? b.snapPoints : [];
+                    const matchingPt = pts.find((pt) => targetKind === 'PLAYER' ? pt.ownerSeat === seatIdx : !pt.ownerSeat);
+                    if (matchingPt) {
+                        card.x = Math.round((b.x || 0) + (matchingPt.x || 0) - (card.width || 140) / 2);
+                        card.y = Math.round((b.y || 0) + (matchingPt.y || 0) - (card.height || 200) / 2);
+                        if (Number.isFinite(matchingPt.rotation)) card.rotation = matchingPt.rotation;
+                        card.faceUp = Boolean(faceUp);
+                        card.zIndex = nextZInTier(state.boardObjects, 'CARD');
+                        playSound('flip');
+                        logEvent(`${seat ? seat.playerName : 'Player'} played "${card.faceUp ? (card.name || 'Card') : 'a face-down card'}" to snap point.`);
+                        notify();
+                        return;
+                    }
+                }
+
+                // Final graceful fallback: neat offset per seat or center
+                const fallbackX = targetKind === 'PLAYER' ? (120 + (seatIdx - 1) * 165) : 140;
+                const fallbackY = targetKind === 'PLAYER' ? 360 : 120;
+                card.x = fallbackX;
+                card.y = fallbackY;
+                card.faceUp = Boolean(faceUp);
+                card.zIndex = nextZInTier(state.boardObjects, 'CARD');
+                playSound('flip');
+                logEvent(`${seat ? seat.playerName : 'Player'} played "${card.faceUp ? (card.name || 'Card') : 'a face-down card'}" to ${targetKind === 'PLAYER' ? 'player area' : 'group area'}.`);
+                notify();
+            },
+            discardCards(ids) {
+                const targetIds = (Array.isArray(ids) && ids.length ? ids : ui.selectedIds).filter((id) => state.boardObjects[id] && state.boardObjects[id].type === 'CARD');
+                if (!targetIds.length) return;
+                pushHistory();
+                targetIds.forEach((cid) => {
+                    const card = state.boardObjects[cid];
+                    if (!card) return;
+                    window.SandboxTuckingEngine.detachFromParent(state.boardObjects, cid);
+                    state.seats.forEach((s) => { s.handCardIds = (s.handCardIds || []).filter((id) => id !== cid); });
+                    card.ownerSeat = null; card.isTapped = false; card.rotation = 0;
+
+                    const srcDeck = card.sourceDeckId ? state.boardObjects[card.sourceDeckId] : null;
+                    const linkedId = srcDeck ? srcDeck.linkedDiscardId : null;
+                    if (linkedId && state.boardObjects[linkedId] && state.boardObjects[linkedId].type === 'DECK') {
+                        const dDeck = state.boardObjects[linkedId];
+                        card.faceUp = Boolean(dDeck.faceUp);
+                        if (!dDeck.cardIds.includes(cid)) dDeck.cardIds.unshift(cid);
+                        return;
+                    }
+                    const discardZone = (linkedId && (state.zones || []).find((z) => z.id === linkedId))
+                        || (state.zones || []).find((z) => z.type === 'DISCARD');
+                    if (discardZone) {
+                        card.faceUp = !discardZone.faceDownByDefault;
+                        card.x = Math.round(discardZone.x + (discardZone.width - (card.width || 140)) / 2);
+                        card.y = Math.round(discardZone.y + (discardZone.height - (card.height || 200)) / 2);
+                    } else {
+                        card.faceUp = true;
+                        card.x = 520; card.y = 120;
+                    }
+                    card.zIndex = nextZInTier(state.boardObjects, 'CARD');
+                });
+                playSound('flip');
+                logEvent(`Discarded ${targetIds.length} card(s).`);
+                replenishMarketRivers();
+                notify();
+            },
+            reorderHandCard(seatIdx, draggedCardId, targetCardId) {
+                const seat = state.seats.find((s) => s.seatIndex === seatIdx);
+                if (!seat || !Array.isArray(seat.handCardIds) || draggedCardId === targetCardId) return;
+                const fromIdx = seat.handCardIds.indexOf(draggedCardId);
+                const toIdx = seat.handCardIds.indexOf(targetCardId);
+                if (fromIdx < 0 || toIdx < 0) return;
+                pushHistory();
+                seat.handCardIds.splice(fromIdx, 1);
+                seat.handCardIds.splice(toIdx, 0, draggedCardId);
+                notify();
+            },
+            sortHand(seatIdx) {
+                const seat = state.seats.find((s) => s.seatIndex === seatIdx);
+                if (!seat || !Array.isArray(seat.handCardIds) || seat.handCardIds.length < 2) return;
+                pushHistory();
+                seat.handCardIds.sort((a, b) => {
+                    const ca = state.boardObjects[a];
+                    const cb = state.boardObjects[b];
+                    return String((ca && ca.name) || '').localeCompare(String((cb && cb.name) || ''));
+                });
+                notify();
+            },
+            passHand(fromSeatIdx, direction = 1) {
+                if (state.seats.length < 2) return;
+                const curIdx = state.seats.findIndex((s) => s.seatIndex === fromSeatIdx);
+                if (curIdx < 0) return;
+                const toIdx = (curIdx + (direction >= 0 ? 1 : -1) + state.seats.length) % state.seats.length;
+                const fromSeat = state.seats[curIdx];
+                const toSeat = state.seats[toIdx];
+                if (!fromSeat.handCardIds.length) return;
+                pushHistory();
+                const moved = fromSeat.handCardIds.splice(0, fromSeat.handCardIds.length);
+                moved.forEach((cid) => {
+                    if (state.boardObjects[cid]) state.boardObjects[cid].ownerSeat = toSeat.seatIndex;
+                    if (!toSeat.handCardIds.includes(cid)) toSeat.handCardIds.push(cid);
+                });
+                playSound('shuffle');
+                logEvent(`${fromSeat.playerName} passed hand (${moved.length} cards) to ${toSeat.playerName}.`);
+                notify();
+            },
+            passAllHands(direction = 1) {
+                if (state.seats.length < 2) return;
+                pushHistory();
+                const snapshots = state.seats.map((s) => (s.handCardIds || []).slice());
+                const n = state.seats.length;
+                for (let i = 0; i < n; i++) {
+                    const targetIdx = (i + (direction >= 0 ? 1 : -1) + n) % n;
+                    const targetSeat = state.seats[targetIdx];
+                    targetSeat.handCardIds = snapshots[i].slice();
+                    targetSeat.handCardIds.forEach((cid) => {
+                        if (state.boardObjects[cid]) state.boardObjects[cid].ownerSeat = targetSeat.seatIndex;
+                    });
+                }
+                playSound('shuffle');
+                logEvent(`All players passed hands ${direction >= 0 ? 'clockwise' : 'counter-clockwise'}.`);
+                notify();
+            },
+            dealToAllSeats(deckId, count = 1, faceUp = true) {
+                const deck = state.boardObjects[deckId];
+                if (!deck || deck.type !== 'DECK' || !Array.isArray(deck.cardIds) || !state.seats.length) return;
+                const nPerSeat = Math.max(1, Math.round(Number(count) || 1));
+                pushHistory();
+                let dealtTotal = 0;
+                for (let r = 0; r < nPerSeat; r++) {
+                    for (let sIdx = 0; sIdx < state.seats.length; sIdx++) {
+                        if (!deck.cardIds.length) break;
+                        const seat = state.seats[sIdx];
+                        const cid = deck.cardIds.shift();
+                        const card = state.boardObjects[cid];
+                        if (card) {
+                            card.ownerSeat = seat.seatIndex; card.parentId = null; card.isTapped = false;
+                            card.faceUp = Boolean(faceUp); card.sourceDeckId = deck.id;
+                            if (!seat.handCardIds.includes(cid)) seat.handCardIds.push(cid);
+                            dealtTotal++;
+                        }
+                    }
+                }
+                playSound('flip');
+                logEvent(`Dealt ${dealtTotal} card(s) from "${deck.name || 'Deck'}" across ${state.seats.length} seats.`);
+                replenishMarketRivers();
+                notify();
+            },
+            putCardOnDeck(deckId, cardId, position = 'TOP') {
+                const deck = state.boardObjects[deckId];
+                const card = state.boardObjects[cardId];
+                if (!deck || deck.type !== 'DECK' || !card || card.type !== 'CARD') return;
+                pushHistory();
+                window.SandboxTuckingEngine.detachFromParent(state.boardObjects, cardId);
+                state.seats.forEach((s) => { s.handCardIds = (s.handCardIds || []).filter((id) => id !== cardId); });
+                card.ownerSeat = null; card.faceUp = false;
+                if (!Array.isArray(deck.cardIds)) deck.cardIds = [];
+                deck.cardIds = deck.cardIds.filter((id) => id !== cardId);
+                if (position === 'BOTTOM') deck.cardIds.push(cardId);
+                else deck.cardIds.unshift(cardId);
+                if (position === 'SHUFFLE') {
+                    for (let i = deck.cardIds.length - 1; i > 0; i--) {
+                        const j = Math.floor(Math.random() * (i + 1));
+                        [deck.cardIds[i], deck.cardIds[j]] = [deck.cardIds[j], deck.cardIds[i]];
+                    }
+                    playSound('shuffle');
+                }
+                logEvent(`Placed "${card.name || 'Card'}" (${position.toLowerCase()}) in "${deck.name || 'Deck'}".`);
+                replenishMarketRivers();
+                notify();
+            },
+            revealTopFromDeck(deckId, count = 1) {
+                const deck = state.boardObjects[deckId];
+                if (!deck || deck.type !== 'DECK' || !Array.isArray(deck.cardIds) || !deck.cardIds.length) return;
+                pushHistory();
+                const n = Math.min(Math.max(1, Number(count) || 1), deck.cardIds.length);
+                for (let i = 0; i < n; i++) {
+                    const cid = deck.cardIds.shift();
+                    const card = state.boardObjects[cid];
+                    if (card) {
+                        card.ownerSeat = null; card.parentId = null; card.faceUp = true; card.isTapped = false;
+                        card.sourceDeckId = deck.id;
+                        card.x = Math.round((deck.x || 0) + (deck.width || 140) + 24 + i * 44);
+                        card.y = Math.round(deck.y || 0);
+                        card.zIndex = nextZInTier(state.boardObjects, 'CARD');
+                    }
+                }
+                playSound('flip');
+                logEvent(`Revealed top ${n} card(s) from "${deck.name || 'Deck'}".`);
+                notify();
+            },
+            recycleDiscardIntoDeck(deckId) {
+                const deck = state.boardObjects[deckId];
+                if (!deck || deck.type !== 'DECK') return;
+                const linkedId = deck.linkedDiscardId;
+                const discardZone = (linkedId && (state.zones || []).find((z) => z.id === linkedId))
+                    || (state.zones || []).find((z) => z.type === 'DISCARD');
+                if (!discardZone) return;
+                const cards = window.SandboxSnapEngine.getCardsInZone(state, discardZone, null);
+                if (!cards.length) return;
+                pushHistory();
+                if (!Array.isArray(deck.cardIds)) deck.cardIds = [];
+                cards.forEach((c) => {
+                    window.SandboxTuckingEngine.detachFromParent(state.boardObjects, c.id);
+                    c.faceUp = false;
+                    if (!deck.cardIds.includes(c.id)) deck.cardIds.push(c.id);
+                });
+                for (let i = deck.cardIds.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [deck.cardIds[i], deck.cardIds[j]] = [deck.cardIds[j], deck.cardIds[i]];
+                }
+                playSound('shuffle');
+                logEvent(`Recycled ${cards.length} discard(s) into "${deck.name || 'Deck'}" and shuffled.`);
+                notify();
+            },
+            revealZoneCards(zoneId, faceUp = true) {
+                const zone = (state.zones || []).find((z) => z.id === zoneId);
+                if (!zone) return;
+                const cards = window.SandboxSnapEngine.getCardsInZone(state, zone, null);
+                if (!cards.length) return;
+                pushHistory();
+                cards.forEach((c) => { c.faceUp = Boolean(faceUp); });
+                playSound('flip');
+                logEvent(`${faceUp ? 'Revealed' : 'Concealed'} ${cards.length} card(s) in "${zone.name}".`);
+                notify();
+            },
+            sweepZoneCards(zoneId, targetDiscardOrDeckId = null) {
+                const zone = (state.zones || []).find((z) => z.id === zoneId);
+                if (!zone) return;
+                const cards = window.SandboxSnapEngine.getCardsInZone(state, zone, null);
+                if (!cards.length) return;
+                if (targetDiscardOrDeckId && state.boardObjects[targetDiscardOrDeckId] && state.boardObjects[targetDiscardOrDeckId].type === 'DECK') {
+                    pushHistory();
+                    const deck = state.boardObjects[targetDiscardOrDeckId];
+                    cards.forEach((c) => {
+                        c.faceUp = false;
+                        if (!deck.cardIds.includes(c.id)) deck.cardIds.unshift(c.id);
+                    });
+                    playSound('flip');
+                    logEvent(`Swept ${cards.length} card(s) from "${zone.name}" into "${deck.name}".`);
+                    notify();
+                    return;
+                }
+                this.discardCards(cards.map((c) => c.id));
+            },
+            adjustTokenCount(tokenId, delta) {
+                const tok = state.boardObjects[tokenId];
+                if (!tok || tok.type !== 'TOKEN') return;
+                pushHistory();
+                tok.count = Math.min(999, Math.max(1, (Number(tok.count) || 1) + Number(delta)));
+                notify();
+            },
+            putObjectInBag(bagId, objId) {
+                const bag = state.boardObjects[bagId];
+                const obj = state.boardObjects[objId];
+                if (!bag || bag.type !== 'BAG' || !obj || (obj.type !== 'TOKEN' && obj.type !== 'CARD')) return;
+                pushHistory();
+                window.SandboxTuckingEngine.detachFromParent(state.boardObjects, objId);
+                if (!Array.isArray(bag.itemIds)) bag.itemIds = [];
+                if (!bag.itemIds.includes(objId)) bag.itemIds.push(objId);
+                obj.x = bag.x; obj.y = bag.y;
+                logEvent(`Added "${obj.name || obj.type}" to bag "${bag.name || 'Draw Bag'}".`);
+                notify();
+            },
+            drawFromBag(bagId) {
+                const bag = state.boardObjects[bagId];
+                if (!bag || bag.type !== 'BAG' || !Array.isArray(bag.itemIds) || !bag.itemIds.length) return;
+                pushHistory();
+                const randIdx = Math.floor(Math.random() * bag.itemIds.length);
+                const [itemId] = bag.itemIds.splice(randIdx, 1);
+                const item = state.boardObjects[itemId];
+                if (item) {
+                    item.x = Math.round((bag.x || 0) + (bag.width || 64) + 20);
+                    item.y = Math.round((bag.y || 0) + (Math.random() * 24 - 12));
+                    item.zIndex = nextZInTier(state.boardObjects, item.type);
+                    if (item.type === 'CARD') item.faceUp = true;
+                }
+                playSound('flip');
+                logEvent(`Blind-drew "${item ? (item.name || item.type) : 'item'}" from "${bag.name || 'Bag'}" (${bag.itemIds.length} left).`);
+                notify();
+            },
+            shuffleBag(bagId) {
+                const bag = state.boardObjects[bagId];
+                if (!bag || bag.type !== 'BAG' || !Array.isArray(bag.itemIds)) return;
+                pushHistory();
+                for (let i = bag.itemIds.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [bag.itemIds[i], bag.itemIds[j]] = [bag.itemIds[j], bag.itemIds[i]];
+                }
+                playSound('shuffle');
+                logEvent(`Shook bag "${bag.name || 'Draw Bag'}" (${bag.itemIds.length} items).`);
+                notify();
+            },
+            duplicateSelected() {
+                if (ui.selectedZoneId) {
+                    const srcZ = (state.zones || []).find((z) => z.id === ui.selectedZoneId);
+                    if (!srcZ) return;
+                    pushHistory();
+                    const copy = cloneDeep(srcZ);
+                    copy.id = uid('zone');
+                    copy.x = Math.round((copy.x || 0) + 32);
+                    copy.y = Math.round((copy.y || 0) + 32);
+                    state.zones.push(copy);
+                    ui.selectedZoneId = copy.id;
+                    logEvent(`Duplicated zone "${copy.name}".`);
+                    notify();
+                    return;
+                }
+                if (!ui.selectedIds.length) return;
+                pushHistory();
+                const newIds = [];
+                ui.selectedIds.forEach((id) => {
+                    const src = state.boardObjects[id];
+                    if (!src) return;
+                    if (src.type === 'DECK') return; // Avoid cloning huge nested decks implicitly
+                    const copy = cloneDeep(src);
+                    copy.id = uid('inst_' + (copy.type || 'obj').toLowerCase());
+                    copy.x = Math.round((copy.x || 0) + 28);
+                    copy.y = Math.round((copy.y || 0) + 28);
+                    copy.zIndex = nextZInTier(state.boardObjects, copy.type);
+                    copy.parentId = null;
+                    copy.tuckedChildren = [];
+                    copy.lockedByUserId = null;
+                    state.boardObjects[copy.id] = copy;
+                    newIds.push(copy.id);
+                });
+                if (newIds.length) {
+                    ui.selectedIds = newIds;
+                    logEvent(`Duplicated ${newIds.length} component(s).`);
+                    notify();
+                }
+            },
+            alignSelected(mode) {
+                const objs = ui.selectedIds.map((id) => state.boardObjects[id]).filter((o) => o && !o.isLocked);
+                if (objs.length < 2) return;
+                pushHistory();
+                if (mode === 'LEFT') {
+                    const minX = Math.min(...objs.map((o) => o.x || 0));
+                    objs.forEach((o) => { o.x = minX; });
+                } else if (mode === 'CENTER_X') {
+                    const avgCx = objs.reduce((s, o) => s + (o.x || 0) + (o.width || 100) / 2, 0) / objs.length;
+                    objs.forEach((o) => { o.x = Math.round(avgCx - (o.width || 100) / 2); });
+                } else if (mode === 'TOP') {
+                    const minY = Math.min(...objs.map((o) => o.y || 0));
+                    objs.forEach((o) => { o.y = minY; });
+                } else if (mode === 'CENTER_Y') {
+                    const avgCy = objs.reduce((s, o) => s + (o.y || 0) + (o.height || 100) / 2, 0) / objs.length;
+                    objs.forEach((o) => { o.y = Math.round(avgCy - (o.height || 100) / 2); });
+                } else if (mode === 'DISTRIBUTE_X' && objs.length >= 3) {
+                    objs.sort((a, b) => (a.x || 0) - (b.x || 0));
+                    const start = objs[0].x || 0;
+                    const end = objs[objs.length - 1].x || 0;
+                    const step = (end - start) / (objs.length - 1);
+                    objs.forEach((o, i) => { o.x = Math.round(start + i * step); });
+                } else if (mode === 'DISTRIBUTE_Y' && objs.length >= 3) {
+                    objs.sort((a, b) => (a.y || 0) - (b.y || 0));
+                    const start = objs[0].y || 0;
+                    const end = objs[objs.length - 1].y || 0;
+                    const step = (end - start) / (objs.length - 1);
+                    objs.forEach((o, i) => { o.y = Math.round(start + i * step); });
+                }
+                notify();
+            },
+            generateBoardSnapGrid(boardId, cols, rows, radius = 40, ownerSeat = null, rotation = 0) {
+                const board = state.boardObjects[boardId];
+                if (!board || board.type !== 'BOARD') return;
+                pushHistory();
+                if (!Array.isArray(board.snapPoints)) board.snapPoints = [];
+                const c = Math.max(1, Math.min(16, Number(cols) || 3));
+                const r = Math.max(1, Math.min(16, Number(rows) || 2));
+                const bw = board.width || 800;
+                const bh = board.height || 600;
+                const padX = Math.round(bw * 0.12);
+                const padY = Math.round(bh * 0.16);
+                const usableW = Math.max(40, bw - padX * 2);
+                const usableH = Math.max(40, bh - padY * 2);
+                for (let row = 0; row < r; row++) {
+                    for (let col = 0; col < c; col++) {
+                        const px = c === 1 ? Math.round(bw / 2) : Math.round(padX + (usableW * col) / (c - 1));
+                        const py = r === 1 ? Math.round(bh / 2) : Math.round(padY + (usableH * row) / (r - 1));
+                        board.snapPoints.push({
+                            id: uid('sp'),
+                            x: px,
+                            y: py,
+                            radius: Math.max(12, Number(radius) || 40),
+                            acceptedTypes: ['CARD', 'TOKEN'],
+                            ownerSeat: ownerSeat || null,
+                            label: `${row + 1}-${col + 1}`,
+                            rotation: Number(rotation) || 0
+                        });
+                    }
+                }
+                logEvent(`Generated ${c}×${r} snap points on "${board.name || 'Board'}".`);
                 notify();
             },
             returnCardToHand(cardId, seatIdx) {
@@ -650,11 +1126,31 @@
                     logEvent(`Phase advanced to "${ts.currentPhase}".`);
                 } else {
                     ts.currentPhase = phases[0];
-                    const nextSeat = (ts.activeSeat % state.seats.length) + 1;
-                    if (nextSeat === 1) ts.roundNumber = (ts.roundNumber || 1) + 1;
+                    const dir = ts.turnDirection === -1 ? -1 : 1;
+                    const len = Math.max(1, state.seats.length);
+                    const nextSeat = ((ts.activeSeat - 1 + dir + len) % len) + 1;
+                    if ((dir === 1 && nextSeat === 1) || (dir === -1 && nextSeat === len)) {
+                        ts.roundNumber = (ts.roundNumber || 1) + 1;
+                    }
                     ts.activeSeat = nextSeat;
-                    logEvent(`Turn passed to Player ${ts.activeSeat} (Round ${ts.roundNumber}).`);
+                    const seatObj = state.seats.find((s) => s.seatIndex === nextSeat);
+                    logEvent(`Turn passed to ${seatObj ? seatObj.playerName : `Player ${ts.activeSeat}`} (Round ${ts.roundNumber}).`);
                 }
+                notify();
+            },
+            reverseTurnOrder() {
+                pushHistory();
+                state.turnState.turnDirection = state.turnState.turnDirection === -1 ? 1 : -1;
+                logEvent(`Turn order reversed (${state.turnState.turnDirection === 1 ? 'Clockwise ↻' : 'Counter-Clockwise ↺'}).`);
+                notify();
+            },
+            pickRandomFirstPlayer() {
+                if (!state.seats.length) return;
+                pushHistory();
+                const randSeat = state.seats[Math.floor(Math.random() * state.seats.length)];
+                state.turnState.activeSeat = randSeat.seatIndex;
+                logEvent(`Random first player selected: ${randSeat.playerName}!`);
+                playSound('roll');
                 notify();
             },
             addStickyNote(x, y, text, targetId = null) {

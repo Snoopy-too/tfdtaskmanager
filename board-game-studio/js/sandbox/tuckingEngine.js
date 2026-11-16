@@ -1,19 +1,12 @@
 /**
- * Parent-Child Card Tucking & Stacking Engine (spec §5.2).
- *
- * - Dragging Card B onto the top/bottom edge of Card A highlights a "Tuck / Attach" zone.
- * - Dropping binds CardB.parentId = CardA.id and appends to CardA.tuckedChildren with offsetY: ±35px.
- * - Moving parent card moves all attached children in unison.
- * - Dragging a child card out detaches it from its parent.
+ * Parent-Child Card Tucking (Vertical & Horizontal) + Token-on-Card Attachment Engine.
  */
 (function () {
     'use strict';
 
-    const DEFAULT_OFFSET_Y = -35;
+    const DEFAULT_OFFSET_Y = 36;
+    const DEFAULT_OFFSET_X = 42;
 
-    /**
-     * Finds a candidate parent card when hovering/dropping `movingCard` at `(x, y)`.
-     */
     function findTuckCandidate(boardObjects, movingCard, x, y) {
         if (!movingCard || movingCard.type !== 'CARD') return null;
         const w = movingCard.width || 140;
@@ -29,7 +22,6 @@
         let bestScore = Infinity;
 
         cards.forEach((target) => {
-            // Walk up to root parent if target is itself a tucked child
             const root = target.parentId && boardObjects[target.parentId] ? boardObjects[target.parentId] : target;
             if (!root || root.id === movingCard.id) return;
 
@@ -37,19 +29,46 @@
             const th = root.height || 200;
             const tcx = root.x + tw / 2;
             const tcy = root.y + th / 2;
-            const dx = Math.abs(cx - tcx);
-            const dy = Math.abs(cy - tcy);
+            const rawDx = cx - tcx;
+            const rawDy = cy - tcy;
+            const dx = Math.abs(rawDx);
+            const dy = Math.abs(rawDy);
 
-            // Within top/bottom tuck band of target card
-            if (dx < tw * 0.65 && dy < th * 0.65) {
+            // Detect overlap band around any edge of the root card (or its stack tail)
+            if (dx < tw * 0.72 && dy < th * 0.72) {
                 const dist = Math.hypot(dx, dy);
                 if (dist < bestScore) {
                     bestScore = dist;
-                    const isBottomEdge = cy > tcy + th * 0.15;
+                    const nx = rawDx / tw;
+                    const ny = rawDy / th;
+                    const stepY = Number(root.tuckOffset) || DEFAULT_OFFSET_Y;
+                    const stepX = Number(root.tuckOffset) || DEFAULT_OFFSET_X;
+
+                    let edge = 'TOP';
+                    let offsetX = 0;
+                    let offsetY = -stepY;
+
+                    if (Math.abs(nx) > Math.abs(ny) && Math.abs(nx) > 0.16) {
+                        if (nx > 0) {
+                            edge = 'RIGHT';
+                            offsetX = stepX;
+                            offsetY = 0;
+                        } else {
+                            edge = 'LEFT';
+                            offsetX = -stepX;
+                            offsetY = 0;
+                        }
+                    } else if (ny > 0.15) {
+                        edge = 'BOTTOM';
+                        offsetX = 0;
+                        offsetY = stepY;
+                    }
+
                     best = {
                         parentId: root.id,
-                        edge: isBottomEdge ? 'BOTTOM' : 'TOP',
-                        offsetY: isBottomEdge ? 38 : DEFAULT_OFFSET_Y
+                        edge,
+                        offsetX,
+                        offsetY
                     };
                 }
             }
@@ -58,24 +77,22 @@
         return best;
     }
 
-    /**
-     * Detaches `childId` from any parent card in `boardObjects`.
-     */
     function detachFromParent(boardObjects, childId) {
         const child = boardObjects[childId];
         if (!child || !child.parentId) return false;
         const parent = boardObjects[child.parentId];
         child.parentId = null;
+        if (child.type === 'TOKEN') {
+            delete child.offsetX;
+            delete child.offsetY;
+        }
         if (parent && Array.isArray(parent.tuckedChildren)) {
             parent.tuckedChildren = parent.tuckedChildren.filter((tc) => tc.cardId !== childId);
         }
         return true;
     }
 
-    /**
-     * Attaches `childId` to `parentId` with cascading offset so each tucked card peeks out cleanly.
-     */
-    function attachToParent(boardObjects, parentId, childId, preferredOffsetY) {
+    function attachToParent(boardObjects, parentId, childId, offsetSpec) {
         const parent = boardObjects[parentId];
         const child = boardObjects[childId];
         if (!parent || !child || parentId === childId) return false;
@@ -86,14 +103,21 @@
             parent.tuckedChildren = [];
         }
 
-        // If child itself had tucked children, re-home them onto the new parent too
         const grandChildren = Array.isArray(child.tuckedChildren) ? child.tuckedChildren.slice() : [];
         child.tuckedChildren = [];
 
-        const step = Number.isFinite(preferredOffsetY) ? preferredOffsetY : DEFAULT_OFFSET_Y;
+        let stepX = 0;
+        let stepY = -DEFAULT_OFFSET_Y;
+        if (typeof offsetSpec === 'number' && Number.isFinite(offsetSpec)) {
+            stepY = offsetSpec;
+        } else if (offsetSpec && typeof offsetSpec === 'object') {
+            stepX = Number.isFinite(offsetSpec.offsetX) ? offsetSpec.offsetX : 0;
+            stepY = Number.isFinite(offsetSpec.offsetY) ? offsetSpec.offsetY : 0;
+        }
+
         const idx = parent.tuckedChildren.length + 1;
-        const offsetX = 0;
-        const offsetY = step * idx;
+        const offsetX = Math.round(stepX * idx);
+        const offsetY = Math.round(stepY * idx);
         const zIndexOffset = -idx;
 
         parent.tuckedChildren.push({
@@ -110,33 +134,94 @@
 
         grandChildren.forEach((gc) => {
             if (gc && gc.cardId && boardObjects[gc.cardId]) {
-                attachToParent(boardObjects, parentId, gc.cardId, step);
+                attachToParent(boardObjects, parentId, gc.cardId, { offsetX: stepX, offsetY: stepY });
             }
         });
 
+        syncChildrenPositions(boardObjects, parentId);
         return true;
     }
 
-    /**
-     * Synchronizes coordinates and Z-indices of all `tuckedChildren` attached to `parentId`.
-     */
+    function findTokenCardHost(boardObjects, token, x, y) {
+        if (!token || token.type !== 'TOKEN') return null;
+        const tw = token.width || 48;
+        const th = token.height || 48;
+        const cx = x + tw / 2;
+        const cy = y + th / 2;
+        const cards = Object.values(boardObjects || {})
+            .filter((o) => o && o.type === 'CARD' && o.ownerSeat === null)
+            .sort((a, b) => (b.zIndex || 350) - (a.zIndex || 350));
+
+        for (let i = 0; i < cards.length; i++) {
+            const c = cards[i];
+            const cw = c.width || 140;
+            const ch = c.height || 200;
+            if (cx >= c.x && cx <= c.x + cw && cy >= c.y && cy <= c.y + ch) {
+                return c;
+            }
+        }
+        return null;
+    }
+
+    function attachTokenToCard(boardObjects, cardId, tokenId) {
+        const card = boardObjects[cardId];
+        const token = boardObjects[tokenId];
+        if (!card || !token || token.type !== 'TOKEN') return false;
+        token.parentId = cardId;
+        token.offsetX = Math.round((token.x || 0) - (card.x || 0));
+        token.offsetY = Math.round((token.y || 0) - (card.y || 0));
+        return true;
+    }
+
     function syncChildrenPositions(boardObjects, parentId) {
         const parent = boardObjects[parentId];
-        if (!parent || !Array.isArray(parent.tuckedChildren)) return;
-        parent.tuckedChildren.forEach((tc, i) => {
-            const child = boardObjects[tc.cardId];
-            if (!child) return;
-            child.parentId = parent.id;
-            child.x = Math.round(parent.x + (Number(tc.offsetX) || 0));
-            child.y = Math.round(parent.y + (Number(tc.offsetY) || (DEFAULT_OFFSET_Y * (i + 1))));
-            child.zIndex = window.SandboxSchema.clampZ('CARD', (parent.zIndex || 350) + (Number(tc.zIndexOffset) || -(i + 1)));
+        if (!parent) return;
+
+        if (Array.isArray(parent.tuckedChildren)) {
+            parent.tuckedChildren.forEach((tc, i) => {
+                const child = boardObjects[tc.cardId];
+                if (!child) return;
+                child.parentId = parent.id;
+                const ox = Number.isFinite(Number(tc.offsetX)) ? Number(tc.offsetX) : 0;
+                const oy = Number.isFinite(Number(tc.offsetY)) ? Number(tc.offsetY) : (-DEFAULT_OFFSET_Y * (i + 1));
+                child.x = Math.round(parent.x + ox);
+                child.y = Math.round(parent.y + oy);
+                child.zIndex = window.SandboxSchema.clampZ('CARD', (parent.zIndex || 350) + (Number(tc.zIndexOffset) || -(i + 1)));
+            });
+        }
+
+        // Sync tokens sitting on top of this card
+        Object.values(boardObjects || {}).forEach((o) => {
+            if (o && o.type === 'TOKEN' && o.parentId === parentId) {
+                o.x = Math.round((parent.x || 0) + (Number(o.offsetX) || 0));
+                o.y = Math.round((parent.y || 0) + (Number(o.offsetY) || 0));
+            }
         });
+    }
+
+    /**
+     * Returns all cards in a tucked stack ordered from top-most parent to deepest child.
+     */
+    function getStackCards(boardObjects, cardId) {
+        const card = boardObjects[cardId];
+        if (!card) return [];
+        const root = (card.parentId && boardObjects[card.parentId]) ? boardObjects[card.parentId] : card;
+        const list = [root];
+        (root.tuckedChildren || []).forEach((tc) => {
+            if (tc && tc.cardId && boardObjects[tc.cardId]) {
+                list.push(boardObjects[tc.cardId]);
+            }
+        });
+        return list;
     }
 
     window.SandboxTuckingEngine = {
         findTuckCandidate,
         detachFromParent,
         attachToParent,
-        syncChildrenPositions
+        findTokenCardHost,
+        attachTokenToCard,
+        syncChildrenPositions,
+        getStackCards
     };
 })();

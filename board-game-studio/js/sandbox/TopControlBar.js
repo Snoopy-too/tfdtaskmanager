@@ -52,7 +52,7 @@
             </div>
 
             <!-- Turn & Phase Tracker -->
-            <div class="hidden md:flex items-center gap-2 bg-slate-950 border border-slate-800 px-3 py-1 rounded-xl text-xs">
+            <div class="hidden md:flex items-center gap-1.5 bg-slate-950 border border-slate-800 px-2.5 py-1 rounded-xl text-xs">
                 <span class="font-bold text-slate-400">R${Number(ts.roundNumber) || 1}</span>
                 <span class="text-slate-600">·</span>
                 <span class="inline-flex items-center gap-1.5 font-bold text-white">
@@ -61,6 +61,8 @@
                 </span>
                 <span class="text-slate-600">·</span>
                 <span class="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 font-semibold">${escapeHtml(ts.currentPhase || 'Action Phase')}</span>
+                <button type="button" id="sbx-reverse-turn" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold transition" title="Reverse Turn Order (${ts.turnDirection === -1 ? 'Counter-Clockwise' : 'Clockwise'})">${ts.turnDirection === -1 ? '↺' : '↻'}</button>
+                <button type="button" id="sbx-rand-first" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold transition" title="Pick Random First Player">🎲</button>
                 <button type="button" id="sbx-next-phase" class="px-2 py-0.5 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-bold transition" title="Advance Phase / Turn">Next →</button>
             </div>
 
@@ -99,6 +101,10 @@
         barEl.querySelector('#sbx-btn-reset').onclick = () => store.resetToStartingSnapshot();
         const nextBtn = barEl.querySelector('#sbx-next-phase');
         if (nextBtn) nextBtn.onclick = () => store.advancePhaseOrTurn();
+        const revBtn = barEl.querySelector('#sbx-reverse-turn');
+        if (revBtn) revBtn.onclick = () => store.reverseTurnOrder();
+        const randBtn = barEl.querySelector('#sbx-rand-first');
+        if (randBtn) randBtn.onclick = () => store.pickRandomFirstPlayer();
 
         barEl.querySelector('#sbx-btn-scenarios').onclick = () => {
             if (window.SandboxWorkspaceModals) window.SandboxWorkspaceModals.openScenariosModal(store);

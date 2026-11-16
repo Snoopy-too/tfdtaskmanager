@@ -862,6 +862,118 @@
         modalBackdrop.classList.remove('hidden');
     }
 
+    // 6. Stack / Tucked Cards Inspector Modal (Peek all cards in a stack without detaching)
+    function openStackInspectorModal(store, card) {
+        const currentUserId = window.sandboxBootstrap ? Number(window.sandboxBootstrap.currentUserId) : 0;
+
+        function renderStack() {
+            const state = store.getState();
+            const ui = store.getUI();
+            const stack = window.SandboxTuckingEngine.getStackCards(state.boardObjects, card.id);
+
+            modalContent.innerHTML = `
+                <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <div>
+                        <h3 class="text-base font-extrabold text-white">👁 Inspect Tucked Stack (${stack.length} Cards)</h3>
+                        <p class="text-xs text-slate-400">Read all cards tucked together in full detail without disturbing their table layout.</p>
+                    </div>
+                    <button type="button" id="sbx-modal-close" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">Close</button>
+                </div>
+                <div class="flex-1 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 pr-1">
+                    ${stack.map((c, idx) => {
+                        const peekingIds = Array.isArray(c.peekingUserIds) ? c.peekingUserIds : [];
+                        const canSee = Boolean(c.faceUp || ui.godMode || peekingIds.includes(currentUserId));
+                        const imgUrl = canSee && window.SandboxTemplateRenderer
+                            ? window.SandboxTemplateRenderer.resolveCardImage(c, () => renderStack())
+                            : (canSee ? c.frontImageUrl : null);
+                        const metaHtml = canSee
+                            ? Object.entries(c.metadata || {}).map(([k, v]) => `<div><span class="text-slate-400">${escapeHtml(k)}:</span> <strong>${escapeHtml(v)}</strong></div>`).join('')
+                            : '<span class="text-amber-300 italic">Face-down card</span>';
+
+                        return `
+                            <div class="rounded-xl bg-slate-950 border ${idx === 0 ? 'border-sky-500/60' : 'border-slate-800'} p-2.5 flex flex-col justify-between gap-2 text-xs">
+                                <div class="flex items-center justify-between text-[10px]">
+                                    <span class="font-bold ${idx === 0 ? 'text-sky-400' : 'text-slate-400'}">${idx === 0 ? 'Top Card' : `Tucked #${idx}`}</span>
+                                    <span class="text-slate-500">${c.faceUp ? 'Face-Up' : 'Face-Down'}</span>
+                                </div>
+                                ${imgUrl ? `<img src="${escapeHtml(imgUrl)}" class="w-full h-44 object-contain rounded-lg bg-slate-900 p-1" alt="">` : ''}
+                                <div class="font-extrabold text-white">${escapeHtml(canSee ? (c.name || 'Card') : 'Hidden Card')}</div>
+                                <div class="text-[11px] text-slate-300 space-y-0.5">${metaHtml || '<span class="text-slate-500">No metadata</span>'}</div>
+                                <div class="flex items-center gap-1 pt-1 border-t border-slate-800">
+                                    <button type="button" data-st-flip="${escapeHtml(c.id)}" class="flex-1 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">Flip</button>
+                                    ${idx > 0 ? `<button type="button" data-st-detach="${escapeHtml(c.id)}" class="flex-1 py-1 rounded bg-amber-600/80 hover:bg-amber-500 text-white text-[10px] font-bold">Detach</button>` : ''}
+                                    <button type="button" data-st-discard="${escapeHtml(c.id)}" class="px-2 py-1 rounded bg-rose-600/80 hover:bg-rose-500 text-white text-[10px] font-bold">🗑</button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+
+            modalContent.querySelector('#sbx-modal-close').onclick = closeModal;
+            modalContent.querySelectorAll('[data-st-flip]').forEach((b) => {
+                b.onclick = () => { store.flipCards([b.getAttribute('data-st-flip')]); renderStack(); };
+            });
+            modalContent.querySelectorAll('[data-st-detach]').forEach((b) => {
+                b.onclick = () => {
+                    const cid = b.getAttribute('data-st-detach');
+                    store.pushHistory();
+                    window.SandboxTuckingEngine.detachFromParent(store.getState().boardObjects, cid);
+                    const cObj = store.getState().boardObjects[cid];
+                    if (cObj) cObj.x = Math.round((cObj.x || 0) + 160);
+                    store.notify();
+                    renderStack();
+                };
+            });
+            modalContent.querySelectorAll('[data-st-discard]').forEach((b) => {
+                b.onclick = () => {
+                    store.discardCards([b.getAttribute('data-st-discard')]);
+                    renderStack();
+                };
+            });
+        }
+
+        modalBackdrop.classList.remove('hidden');
+        renderStack();
+    }
+
+    // 7. Deal N Cards to All Seats Modal
+    function openDealAllModal(store, deck) {
+        const state = store.getState();
+        const cardCount = Array.isArray(deck.cardIds) ? deck.cardIds.length : 0;
+        const seatCount = Math.max(1, (state.seats || []).length);
+
+        modalContent.innerHTML = `
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <div>
+                    <h3 class="text-base font-extrabold text-white">🃏 Deal to All ${seatCount} Seats</h3>
+                    <p class="text-xs text-slate-400">Deal cards evenly from <strong>${escapeHtml(deck.name || 'Deck')}</strong> (${cardCount} available).</p>
+                </div>
+                <button type="button" id="sbx-modal-close" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">Cancel</button>
+            </div>
+            <form id="sbx-deal-all-form" class="space-y-3 text-xs">
+                <div>
+                    <label class="block text-slate-400 mb-1">Cards per Seat</label>
+                    <input type="number" id="sbx-deal-per-seat" min="1" max="${Math.max(1, Math.floor(cardCount / seatCount) || 1)}" value="${Math.min(5, Math.max(1, Math.floor(cardCount / seatCount)))}" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white font-mono">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold">Deal Cards</button>
+                </div>
+            </form>
+        `;
+        modalContent.querySelector('#sbx-modal-close').onclick = closeModal;
+        modalContent.querySelector('#sbx-deal-all-form').onsubmit = (e) => {
+            e.preventDefault();
+            const n = Number(modalContent.querySelector('#sbx-deal-per-seat').value) || 1;
+            store.dealToAllSeats(deck.id, n, true);
+            closeModal();
+        };
+        modalBackdrop.classList.remove('hidden');
+        const inp = modalContent.querySelector('#sbx-deal-per-seat');
+        inp.focus();
+        inp.select();
+    }
+
     window.SandboxWorkspaceModals = {
         openDeckSearchModal,
         openSplitDeckModal,
@@ -870,7 +982,9 @@
         openStickyNoteModal,
         openAddResourceModal,
         openMultiplayerModal,
-        openPublishModal
+        openPublishModal,
+        openStackInspectorModal,
+        openDealAllModal
     };
 
     // --- Bootstrapping the Workspace ---

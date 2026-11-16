@@ -21,14 +21,17 @@ enum SandboxObjectType: string
     case Token = 'TOKEN';
     case Spawner = 'SPAWNER';
     case Die = 'DIE';
+    case Bag = 'BAG';
+    case Label = 'LABEL';
 
     /** @return array{0:int,1:int} Inclusive [min, max] persisted z-index range. */
     public function zRange(): array
     {
         return match ($this) {
             self::Board => [100, 199],
+            self::Label => [200, 299],
             self::Deck, self::Card => [300, 499],
-            self::Token, self::Spawner, self::Die => [500, 699],
+            self::Token, self::Spawner, self::Die, self::Bag => [500, 699],
         };
     }
 
@@ -43,9 +46,10 @@ enum SandboxObjectType: string
     {
         return match ($this) {
             self::Board => [800, 600],
+            self::Label => [220, 44],
             self::Deck, self::Card => [140, 200],
             self::Token => [48, 48],
-            self::Spawner => [64, 64],
+            self::Spawner, self::Bag => [64, 64],
             self::Die => [56, 56],
         };
     }

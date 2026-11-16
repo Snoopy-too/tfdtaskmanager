@@ -41,14 +41,69 @@
             const bodyEl = drawerEl.querySelector('#sbx-drawer-body');
 
             if (ui.drawerTab === 'PROTO') {
-                renderPrototypingTab(bodyEl, store, kit);
+                renderPrototypingTab(bodyEl, store, kit, state);
             } else {
                 renderProjectTab(bodyEl, store, assets, state);
             }
         }
 
         // --- Object Inspector Panel ---
-        renderInspector(inspectorEl, store, state, ui);
+        if (window.SandboxObjectInspector) {
+            window.SandboxObjectInspector.renderInspector(inspectorEl, store, state, ui);
+        }
+    }
+
+    function renderUtilityZonesAndTools(container, store, state) {
+        const seatCount = (state && Array.isArray(state.seats)) ? state.seats.length : 4;
+        const zoneTemplates = [
+            { type: 'PLAYER_AREA', name: 'P1 Play Area', slots: 3, width: 460, height: 220, ownerSeat: 1, splayDirection: 'NONE', autoReplenish: false },
+            { type: 'GROUP_AREA', name: 'Group / Shared Play Area', slots: 4, width: 620, height: 220, ownerSeat: null, splayDirection: 'NONE', autoReplenish: false },
+            { type: 'DISCARD', name: 'Discard Tray', slots: 1, width: 170, height: 220, ownerSeat: null, autoReplenish: false },
+            { type: 'MARKET_RIVER', name: '4-Slot Market River', slots: 4, width: 620, height: 220, ownerSeat: null, autoReplenish: true, autoSlide: true },
+            { type: 'SPLAY_ZONE', name: 'Splay / Cascade Stack', slots: 1, width: 180, height: 340, ownerSeat: null, splayDirection: 'DOWN', splayOffset: 36, autoReplenish: false },
+            { type: 'SECRET_REVEAL', name: 'Secret Reveal Zone', slots: Math.max(2, seatCount), width: 520, height: 220, ownerSeat: null, faceDownByDefault: true, autoReplenish: false },
+            { type: 'PRIVATE_SHIELD', name: 'P1 Private Shield', slots: 3, width: 420, height: 200, ownerSeat: 1, autoReplenish: false },
+            { type: 'SNAP_ZONE', name: '3-Slot Tableau Zone', slots: 3, width: 460, height: 220, ownerSeat: null, autoReplenish: false }
+        ];
+
+        zoneTemplates.forEach((z) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.draggable = true;
+            btn.className = 'w-full text-left px-2.5 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 flex items-center justify-between cursor-grab';
+            btn.innerHTML = `<span class="font-semibold text-indigo-300 truncate">${escapeHtml(z.name)}</span><span class="text-[10px] text-slate-400 flex-shrink-0">+ Zone</span>`;
+            btn.addEventListener('dragstart', (e) => {
+                e.dataTransfer.setData('application/x-sandbox-item', JSON.stringify({
+                    dragKind: 'ASSET_SPAWN',
+                    spawnType: 'ZONE',
+                    spec: z
+                }));
+            });
+            btn.onclick = () => store.spawnZone(z);
+            container.appendChild(btn);
+        });
+
+        // Finite Draw Bag + Table Text Label
+        const extras = [
+            { label: '🎒 Finite Draw Bag', tag: '+ Bag', spec: { type: 'BAG', name: 'Draw Bag', itemIds: [], autoShuffleOnReset: true, width: 72, height: 72, x: -120, y: 80 } },
+            { label: '🏷 Table Text Label', tag: '+ Label', spec: { type: 'LABEL', text: 'Area Label', name: 'Area Label', fontSize: 16, color: '#E2E8F0', width: 200, height: 42, x: 0, y: -180 } }
+        ];
+        extras.forEach((ex) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.draggable = true;
+            btn.className = 'w-full text-left px-2.5 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 flex items-center justify-between cursor-grab';
+            btn.innerHTML = `<span class="font-semibold text-amber-300">${escapeHtml(ex.label)}</span><span class="text-[10px] text-slate-400">${escapeHtml(ex.tag)}</span>`;
+            btn.addEventListener('dragstart', (e) => {
+                e.dataTransfer.setData('application/x-sandbox-item', JSON.stringify({
+                    dragKind: 'ASSET_SPAWN',
+                    spawnType: 'OBJECT',
+                    spec: ex.spec
+                }));
+            });
+            btn.onclick = () => store.spawnObject(ex.spec);
+            container.appendChild(btn);
+        });
     }
 
     function renderProtoGrid(container, items, store, defaultSize = 48) {
@@ -98,7 +153,7 @@
         });
     }
 
-    function renderPrototypingTab(bodyEl, store, kit) {
+    function renderPrototypingTab(bodyEl, store, kit, state) {
         bodyEl.innerHTML = `
             <!-- Wooden Cubes -->
             <div class="space-y-1.5">
@@ -162,6 +217,14 @@
                 <div class="font-bold text-slate-300">🎲 Instant Dice Rollers</div>
                 <div class="grid grid-cols-3 gap-1" id="proto-dice"></div>
             </div>
+
+            <!-- Utility Zones & Bags -->
+            <div class="space-y-1.5">
+                <div class="font-bold text-slate-300 flex items-center justify-between">
+                    <span>📥 Play Areas & Zones</span><span class="text-[10px] text-slate-500">Tier 2</span>
+                </div>
+                <div class="space-y-1" id="proto-zones"></div>
+            </div>
         `;
 
         renderProtoGrid(bodyEl.querySelector('#proto-cubes'), kit.cubes, store, 44);
@@ -211,6 +274,8 @@
             btn.onclick = () => store.spawnObject({ type: 'DIE', name: `d${faces}`, faces, value: faces, x: 0 + faces * 4, y: -120, width: 56, height: 56 });
             diceBox.appendChild(btn);
         });
+
+        renderUtilityZonesAndTools(bodyEl.querySelector('#proto-zones'), store, state);
     }
 
     function renderProjectTab(bodyEl, store, assets, state) {
@@ -344,138 +409,12 @@
             tokensBox.appendChild(btn);
         });
 
-        // Utility Zones
-        const zonesBox = bodyEl.querySelector('#sbx-drawer-zones');
-        [
-            { type: 'MARKET_RIVER', name: '4-Slot Market River', slots: 4, width: 620, height: 220, autoReplenish: true },
-            { type: 'DISCARD', name: 'Discard Tray', slots: 1, width: 170, height: 220, autoReplenish: false },
-            { type: 'SNAP_ZONE', name: '3-Slot Tableau Zone', slots: 3, width: 460, height: 220, autoReplenish: false }
-        ].forEach((z) => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.draggable = true;
-            btn.className = 'w-full text-left px-2.5 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 flex items-center justify-between cursor-grab';
-            btn.innerHTML = `<span class="font-semibold text-indigo-300">${escapeHtml(z.name)}</span><span class="text-[10px] text-slate-400">+ Zone</span>`;
-            btn.addEventListener('dragstart', (e) => {
-                e.dataTransfer.setData('application/x-sandbox-item', JSON.stringify({
-                    dragKind: 'ASSET_SPAWN',
-                    spawnType: 'ZONE',
-                    spec: z
-                }));
-            });
-            btn.onclick = () => store.spawnZone(z);
-            zonesBox.appendChild(btn);
-        });
+        // Utility Zones & Table Tools
+        renderUtilityZonesAndTools(bodyEl.querySelector('#sbx-drawer-zones'), store, state);
 
         bodyEl.querySelectorAll('button[data-seat-cnt]').forEach((b) => {
             b.onclick = () => store.setSeatCount(Number(b.getAttribute('data-seat-cnt')));
         });
-    }
-
-    function renderInspector(inspectorEl, store, state, ui) {
-        const selId = ui.selectedIds[0];
-        const selObj = selId ? state.boardObjects[selId] : null;
-        if (!selObj) {
-            inspectorEl.innerHTML = `
-                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Inspector</div>
-                <p class="text-[11px] text-slate-500">Select any board, deck, card, or die on the canvas to configure snap grids, market links, or locking.</p>
-            `;
-            return;
-        }
-
-        inspectorEl.innerHTML = `
-            <div class="flex items-center justify-between">
-                <span class="text-[11px] font-extrabold uppercase tracking-wider text-sky-400">${escapeHtml(selObj.type)} Inspector</span>
-                <button type="button" id="sbx-insp-lock" class="px-2 py-0.5 rounded text-[10px] font-bold ${selObj.isLocked ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-800 text-slate-300'}">
-                    ${selObj.isLocked ? '🔒 Locked' : '🔓 Lock (L)'}
-                </button>
-            </div>
-            <div class="text-xs font-bold text-white truncate">${escapeHtml(selObj.name || selObj.id)}</div>
-            <div class="grid grid-cols-2 gap-1.5 text-[11px]">
-                <label class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 flex items-center justify-between">
-                    <span class="text-slate-400">W</span>
-                    <input type="number" id="sbx-insp-w" value="${Math.round(selObj.width || 100)}" class="w-16 bg-transparent text-right text-white font-mono focus:outline-none">
-                </label>
-                <label class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 flex items-center justify-between">
-                    <span class="text-slate-400">H</span>
-                    <input type="number" id="sbx-insp-h" value="${Math.round(selObj.height || 100)}" class="w-16 bg-transparent text-right text-white font-mono focus:outline-none">
-                </label>
-            </div>
-            ${selObj.type === 'BOARD' ? `
-                <div class="flex flex-wrap gap-1.5 pt-1">
-                    <button type="button" id="sbx-insp-grid" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200">
-                        ${selObj.snapGrid && selObj.snapGrid.enabled ? 'Grid Snap: ON (80px)' : 'Grid Snap: OFF'}
-                    </button>
-                    <button type="button" id="sbx-insp-snaptool" class="px-2.5 py-1 rounded-lg ${ui.snapPointToolBoardId === selObj.id ? 'bg-sky-600 text-white' : 'bg-slate-800 text-sky-300'} text-[11px] font-semibold">
-                        + Snap Point (${(selObj.snapPoints || []).length})
-                    </button>
-                </div>
-            ` : ''}
-            ${selObj.type === 'DECK' ? `
-                <label class="flex items-center gap-2 text-[11px] text-slate-300 pt-1">
-                    <input type="checkbox" id="sbx-insp-autoshuffle" ${selObj.autoShuffleOnReset ? 'checked' : ''}>
-                    <span>Auto-shuffle on Reset</span>
-                </label>
-                <div class="pt-1.5 border-t border-slate-800/80 space-y-1.5">
-                    <div class="flex items-center gap-1">
-                        <input type="number" id="sbx-insp-split-cnt" min="1" max="${Math.max(1, (selObj.cardIds || []).length)}" value="${Math.min(30, Math.max(1, (selObj.cardIds || []).length))}" class="w-14 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-white font-mono">
-                        <button type="button" id="sbx-insp-split-btn" class="flex-1 py-1 px-2 rounded-lg bg-indigo-600/80 hover:bg-indigo-500 text-white text-[10px] font-bold transition" ${(selObj.cardIds || []).length === 0 ? 'disabled' : ''}>
-                            ✂️ Deal Top N Deck
-                        </button>
-                    </div>
-                    <button type="button" id="sbx-insp-merge-btn" class="w-full py-1 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-indigo-300 text-[10px] font-bold transition">
-                        🔀 Merge with Another Deck...
-                    </button>
-                </div>
-            ` : ''}
-        `;
-
-        inspectorEl.querySelector('#sbx-insp-lock').onclick = () => store.toggleLock([selObj.id]);
-        inspectorEl.querySelector('#sbx-insp-w').onchange = (e) => {
-            selObj.width = Math.max(24, Number(e.target.value) || 100);
-            store.notify();
-        };
-        inspectorEl.querySelector('#sbx-insp-h').onchange = (e) => {
-            selObj.height = Math.max(24, Number(e.target.value) || 100);
-            store.notify();
-        };
-        const gridBtn = inspectorEl.querySelector('#sbx-insp-grid');
-        if (gridBtn) {
-            gridBtn.onclick = () => {
-                selObj.snapGrid = { enabled: !(selObj.snapGrid && selObj.snapGrid.enabled), type: 'CARTESIAN', sizeX: 80, sizeY: 80 };
-                store.notify();
-            };
-        }
-        const snapToolBtn = inspectorEl.querySelector('#sbx-insp-snaptool');
-        if (snapToolBtn) {
-            snapToolBtn.onclick = () => {
-                ui.snapPointToolBoardId = ui.snapPointToolBoardId === selObj.id ? null : selObj.id;
-                store.notify(true);
-            };
-        }
-        const autoShuffleChk = inspectorEl.querySelector('#sbx-insp-autoshuffle');
-        if (autoShuffleChk) {
-            autoShuffleChk.onchange = (e) => {
-                selObj.autoShuffleOnReset = Boolean(e.target.checked);
-                store.notify();
-            };
-        }
-        const splitBtn = inspectorEl.querySelector('#sbx-insp-split-btn');
-        if (splitBtn) {
-            splitBtn.onclick = () => {
-                const cntInput = inspectorEl.querySelector('#sbx-insp-split-cnt');
-                const cnt = Number(cntInput ? cntInput.value : 30) || 30;
-                store.splitDeckTopN(selObj.id, cnt, `${selObj.name || 'Deck'} (Round ${cnt})`, false);
-            };
-        }
-        const mergeBtn = inspectorEl.querySelector('#sbx-insp-merge-btn');
-        if (mergeBtn) {
-            mergeBtn.onclick = () => {
-                if (window.SandboxWorkspaceModals) {
-                    window.SandboxWorkspaceModals.openMergeDecksModal(store, selObj);
-                }
-            };
-        }
     }
 
     window.SandboxComponentDrawer = { renderComponentDrawer };

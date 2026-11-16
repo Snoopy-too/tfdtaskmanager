@@ -12,9 +12,23 @@
         Object.values(boardObjects || {}).forEach((o) => {
             if (o && o.type === 'DECK' && Array.isArray(o.cardIds)) {
                 o.cardIds.forEach((cid) => set.add(cid));
+            } else if (o && o.type === 'BAG' && Array.isArray(o.itemIds)) {
+                o.itemIds.forEach((iid) => set.add(iid));
             }
         });
         return set;
+    }
+
+    function isShieldedFromViewer(state, ui, obj) {
+        if (state.mode !== 'PLAY' || ui.godMode) return false;
+        const cx = (obj.x || 0) + (obj.width || 140) / 2;
+        const cy = (obj.y || 0) + (obj.height || 200) / 2;
+        return (state.zones || []).some((z) =>
+            z.type === 'PRIVATE_SHIELD'
+            && z.ownerSeat !== null
+            && Number(z.ownerSeat) !== Number(ui.activeViewerSeat)
+            && cx >= z.x && cx <= z.x + z.width && cy >= z.y && cy <= z.y + z.height
+        );
     }
 
     function renderCards(cardLayerEl, state, ui, currentUserId, handlers) {
@@ -30,7 +44,8 @@
             const peekingIds = Array.isArray(card.peekingUserIds) ? card.peekingUserIds : [];
             const isPeekingSelf = peekingIds.includes(Number(currentUserId));
             const isSomeonePeeking = peekingIds.length > 0;
-            const showFront = Boolean(card.faceUp || ui.godMode || isPeekingSelf);
+            const shielded = isShieldedFromViewer(state, ui, card);
+            const showFront = !shielded && Boolean(card.faceUp || ui.godMode || isPeekingSelf);
 
             const lockedByOther = card.lockedByUserId && Number(card.lockedByUserId) !== Number(currentUserId);
             const rot = Number(card.rotation) || (card.isTapped ? 90 : 0);
@@ -62,6 +77,10 @@
                   })
                 : card.frontImageUrl;
 
+            const tuckBadge = tuckedCount > 0
+                ? `<button type="button" data-inspect-stack="${escapeHtml(card.id)}" title="Click to Peek / Browse all ${tuckedCount + 1} cards in stack" class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-sky-500 hover:bg-sky-400 text-slate-950 text-[9px] font-extrabold shadow pointer-events-auto">+${tuckedCount} · 👁</button>`
+                : '';
+
             if (showFront) {
                 if (resolvedFrontUrl) {
                     el.innerHTML = `
@@ -69,7 +88,7 @@
                             <img src="${escapeHtml(resolvedFrontUrl)}" class="w-full h-full object-cover pointer-events-none select-none" alt="${escapeHtml(card.name || 'Card')}">
                             ${card.isTapped ? '<span class="absolute top-1 right-1 px-1 py-0.5 rounded bg-amber-500/90 text-slate-950 text-[8px] font-black">90°</span>' : ''}
                             ${isSomeonePeeking ? '<span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-amber-500/90 text-slate-950 text-[9px] font-extrabold" title="Player peeking">👁 Peek</span>' : ''}
-                            ${tuckedCount > 0 ? `<span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-sky-500/90 text-slate-950 text-[9px] font-bold">+${tuckedCount} tucked</span>` : ''}
+                            ${tuckBadge}
                         </div>
                     `;
                 } else {
@@ -82,7 +101,7 @@
                             <div class="my-1 flex-1 rounded-lg bg-slate-950/60 border border-slate-800/80 flex items-center justify-center text-[10px] text-slate-400 px-2 text-center">${escapeHtml(card.name || 'Component')}</div>
                             <div class="flex flex-wrap gap-1">${metaPills}</div>
                             ${isSomeonePeeking ? '<span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-amber-500/90 text-slate-950 text-[9px] font-extrabold" title="Player peeking">👁 Peek</span>' : ''}
-                            ${tuckedCount > 0 ? `<span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/40 text-sky-300 text-[9px] font-bold">+${tuckedCount} tucked</span>` : ''}
+                            ${tuckBadge}
                         </div>
                     `;
                 }
@@ -92,8 +111,18 @@
                         <div class="w-12 h-12 rounded-full border-2 border-indigo-400/40 flex items-center justify-center text-indigo-300 font-black text-xs">TFD</div>
                         <span class="text-[10px] text-slate-400 mt-2 font-semibold">Face Down</span>
                         ${isSomeonePeeking ? '<span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-amber-500/90 text-slate-950 text-[9px] font-extrabold">👁 Peeking</span>' : ''}
+                        ${tuckBadge}
                     </div>
                 `;
+            }
+
+            const stackBtn = el.querySelector('[data-inspect-stack]');
+            if (stackBtn) {
+                stackBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+                stackBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (handlers.onInspectCardStack) handlers.onInspectCardStack(card);
+                });
             }
 
             el.addEventListener('pointerenter', () => handlers.onObjectHover(card));

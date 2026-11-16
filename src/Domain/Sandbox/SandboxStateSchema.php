@@ -29,7 +29,12 @@ final class SandboxStateSchema
     private const REF_PATTERN = '/^[A-Za-z][A-Za-z0-9_\-:.]{0,95}$/';
     private const RESOURCE_KEY_PATTERN = '/^\p{L}[\p{L}\p{N} _\-]{0,39}$/u';
     private const COLOR_PATTERN = '/^#[0-9A-Fa-f]{6}$/';
-    private const ZONE_TYPES = ['MARKET_RIVER', 'DISCARD', 'SNAP_ZONE'];
+    private const ZONE_TYPES = [
+        'MARKET_RIVER', 'DISCARD', 'SNAP_ZONE',
+        'PLAYER_AREA', 'GROUP_AREA', 'SPLAY_ZONE', 'SECRET_REVEAL', 'PRIVATE_SHIELD',
+    ];
+    private const SPLAY_DIRECTIONS = ['NONE', 'UP', 'DOWN', 'LEFT', 'RIGHT'];
+    private const GRID_TYPES = ['CARTESIAN', 'HEX_POINTY', 'HEX_FLAT'];
     private const DEFAULT_PHASES = ['Draw', 'Action Phase', 'Cleanup'];
 
     private const COMMON_FIELDS = [
@@ -43,6 +48,7 @@ final class SandboxStateSchema
             'assetId' => 'refOrNull', 'templateId' => 'intOrNull',
             'canvasWidth' => 'size', 'canvasHeight' => 'size',
             'snapGrid' => 'snapGrid', 'snapPoints' => 'snapPoints',
+            'ownerSeat' => 'seatOrNull', 'cameraLabel' => 'label',
         ],
         'CARD' => [
             'cardAssetId' => 'refOrNull', 'templateId' => 'intOrNull',
@@ -50,15 +56,30 @@ final class SandboxStateSchema
             'isTapped' => 'bool', 'faceUp' => 'bool', 'ownerSeat' => 'seatOrNull',
             'parentId' => 'idOrNull', 'tuckedChildren' => 'tuckedChildren',
             'peekingUserIds' => 'intList', 'metadata' => 'metadataMap', 'rowData' => 'metadataMap',
+            'tuckOffset' => 'tuckOffset', 'sourceDeckId' => 'idOrNull',
         ],
         'DECK' => [
             'backAssetId' => 'refOrNull', 'backImageUrl' => 'urlOrNull', 'templateId' => 'intOrNull',
             'faceUp' => 'bool', 'cardIds' => 'idList',
             'autoShuffleOnReset' => 'bool', 'linkedDiscardId' => 'idOrNull', 'parentSourceDeckId' => 'idOrNull',
+            'ownerSeat' => 'seatOrNull', 'tuckOffset' => 'tuckOffset',
         ],
-        'TOKEN' => ['assetId' => 'refOrNull', 'templateId' => 'intOrNull', 'color' => 'colorOrNull'],
+        'TOKEN' => [
+            'assetId' => 'refOrNull', 'templateId' => 'intOrNull', 'color' => 'colorOrNull',
+            'faceUp' => 'bool', 'backImageUrl' => 'urlOrNull', 'backLabel' => 'label',
+            'count' => 'tokenCount', 'parentId' => 'idOrNull', 'offsetX' => 'coord', 'offsetY' => 'coord',
+            'ownerSeat' => 'seatOrNull',
+        ],
         'SPAWNER' => ['assetId' => 'refOrNull', 'templateId' => 'intOrNull', 'infinite' => 'bool', 'color' => 'colorOrNull'],
         'DIE' => ['faces' => 'dieFaces', 'value' => 'dieValue', 'customFaces' => 'faceLabels', 'color' => 'colorOrNull'],
+        'BAG' => [
+            'assetId' => 'refOrNull', 'color' => 'colorOrNull',
+            'itemIds' => 'idList', 'autoShuffleOnReset' => 'bool', 'ownerSeat' => 'seatOrNull',
+        ],
+        'LABEL' => [
+            'text' => 'label', 'color' => 'colorOrNull', 'bgColor' => 'colorOrNull',
+            'fontSize' => 'fontSize', 'ownerSeat' => 'seatOrNull',
+        ],
     ];
 
     public static function isValidJson(?string $json): bool
@@ -117,11 +138,13 @@ final class SandboxStateSchema
             fn (mixed $p): string => $this->string($p, 'turnState.phases[]', 60, false),
             $this->list($t['phases'] ?? self::DEFAULT_PHASES, 'turnState.phases', 20)
         );
+        $dir = (int)($t['turnDirection'] ?? 1);
         return [
             'activeSeat' => $this->int($t['activeSeat'] ?? 1, 'turnState.activeSeat', 1, self::MAX_SEATS),
             'roundNumber' => $this->int($t['roundNumber'] ?? 1, 'turnState.roundNumber', 1, 99_999),
             'currentPhase' => $this->string($t['currentPhase'] ?? '', 'turnState.currentPhase', 60),
             'phases' => array_values($phases),
+            'turnDirection' => $dir === -1 ? -1 : 1,
         ];
     }
 
@@ -211,6 +234,10 @@ final class SandboxStateSchema
         if (!in_array($type, self::ZONE_TYPES, true)) {
             throw new InvalidSandboxStateException('Unknown zone type.');
         }
+        $splayDir = $z['splayDirection'] ?? 'NONE';
+        if (!in_array($splayDir, self::SPLAY_DIRECTIONS, true)) {
+            $splayDir = 'NONE';
+        }
         return [
             'id' => $this->id($z['id'] ?? null, 'zone.id'),
             'type' => $type,
@@ -222,6 +249,13 @@ final class SandboxStateSchema
             'sourceDeckId' => $this->idOrNull($z['sourceDeckId'] ?? null, 'zone.sourceDeckId'),
             'slots' => $this->int($z['slots'] ?? 1, 'zone.slots', 1, 20),
             'autoReplenish' => $this->bool($z['autoReplenish'] ?? false, 'zone.autoReplenish'),
+            'autoSlide' => $this->bool($z['autoSlide'] ?? false, 'zone.autoSlide'),
+            'ownerSeat' => isset($z['ownerSeat']) && $z['ownerSeat'] !== null ? $this->int($z['ownerSeat'], 'zone.ownerSeat', 1, self::MAX_SEATS) : null,
+            'splayDirection' => $splayDir,
+            'splayOffset' => $this->number($z['splayOffset'] ?? 36, 'zone.splayOffset', 8, 250),
+            'faceDownByDefault' => $this->bool($z['faceDownByDefault'] ?? false, 'zone.faceDownByDefault'),
+            'color' => isset($z['color']) && $z['color'] !== null ? $this->color($z['color'], 'zone.color') : null,
+            'isLocked' => $this->bool($z['isLocked'] ?? false, 'zone.isLocked'),
         ];
     }
 
@@ -253,6 +287,9 @@ final class SandboxStateSchema
             'seatOrNull' => $v === null ? null : $this->int($v, $path, 1, self::MAX_SEATS),
             'dieFaces' => $this->int($v, $path, 2, 100),
             'dieValue' => $this->int($v, $path, 1, 100),
+            'tokenCount' => $this->int($v, $path, 1, 999),
+            'fontSize' => $this->int($v, $path, 10, 72),
+            'tuckOffset' => $this->number($v, $path, 8, 250),
             'snapGrid' => $this->snapGrid($v, $path),
             'snapPoints' => $this->snapPoints($v, $path),
             'tuckedChildren' => $this->tuckedChildren($v, $path),
@@ -343,12 +380,13 @@ final class SandboxStateSchema
     private function snapGrid(mixed $v, string $path): array
     {
         $g = $this->map($v, $path);
-        if (($g['type'] ?? 'CARTESIAN') !== 'CARTESIAN') {
+        $type = $g['type'] ?? 'CARTESIAN';
+        if (!in_array($type, self::GRID_TYPES, true)) {
             throw new InvalidSandboxStateException("{$path}: unsupported grid type.");
         }
         return [
             'enabled' => $this->bool($g['enabled'] ?? false, "{$path}.enabled"),
-            'type' => 'CARTESIAN',
+            'type' => $type,
             'sizeX' => $this->number($g['sizeX'] ?? 80, "{$path}.sizeX", 4, 2000),
             'sizeY' => $this->number($g['sizeY'] ?? 80, "{$path}.sizeY", 4, 2000),
         ];
@@ -369,6 +407,9 @@ final class SandboxStateSchema
                 'y' => $this->coord($p['y'] ?? 0, "{$path}.y"),
                 'radius' => $this->number($p['radius'] ?? 40, "{$path}.radius", 2, 500),
                 'acceptedTypes' => $types,
+                'ownerSeat' => isset($p['ownerSeat']) && $p['ownerSeat'] !== null ? $this->int($p['ownerSeat'], "{$path}.ownerSeat", 1, self::MAX_SEATS) : null,
+                'label' => $this->string($p['label'] ?? '', "{$path}.label", 60),
+                'rotation' => $this->angle($p['rotation'] ?? 0, "{$path}.rotation"),
             ];
         }, $this->list($v, $path, 500));
     }
