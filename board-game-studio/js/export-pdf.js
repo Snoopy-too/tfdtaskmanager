@@ -127,6 +127,39 @@
         }
     }
 
+    // Helper to draw very light full-page horizontal and vertical cut lines for scissor cutting
+    function drawFullPageCutLines(pdf, pageW, pageH, startX, startY, drawW, drawH, activeCols, activeRows, gap = 0) {
+        if (activeCols <= 0 || activeRows <= 0) return;
+
+        if (typeof pdf.saveGraphicsState === 'function') pdf.saveGraphicsState();
+        pdf.setDrawColor(195, 195, 195);
+        pdf.setLineWidth(0.15);
+        if (typeof pdf.setLineDashPattern === 'function') pdf.setLineDashPattern([], 0);
+
+        const xPositions = new Set();
+        for (let c = 0; c < activeCols; c++) {
+            const x = startX + (c * (drawW + gap));
+            xPositions.add(Number(x.toFixed(3)));
+            xPositions.add(Number((x + drawW).toFixed(3)));
+        }
+
+        const yPositions = new Set();
+        for (let r = 0; r < activeRows; r++) {
+            const y = startY + (r * (drawH + gap));
+            yPositions.add(Number(y.toFixed(3)));
+            yPositions.add(Number((y + drawH).toFixed(3)));
+        }
+
+        xPositions.forEach((x) => {
+            pdf.line(x, 0, x, pageH);
+        });
+        yPositions.forEach((y) => {
+            pdf.line(0, y, pageW, y);
+        });
+
+        if (typeof pdf.restoreGraphicsState === 'function') pdf.restoreGraphicsState();
+    }
+
     // Helper to resolve multi-sheet split grid (cols x rows) for a given tiling mode
     function resolveSplitGrid(tilingMode, cardW, cardH) {
         let splitCols = 1;
@@ -330,6 +363,7 @@
                 const pageSize = document.getElementById('pdf_page_size').value;
                 const orientation = document.getElementById('pdf_orientation') ? document.getElementById('pdf_orientation').value : 'portrait';
                 const drawCropMarks = document.getElementById('pdf_crop_marks') ? document.getElementById('pdf_crop_marks').checked : false;
+                const drawFullCutLines = document.getElementById('pdf_full_cut_lines') ? document.getElementById('pdf_full_cut_lines').checked : false;
                 const drawMeasurements = document.getElementById('pdf_measurements') ? document.getElementById('pdf_measurements').checked : false;
 
                 const isF10A4 = (pageSize === 'f10a4_1');
@@ -505,6 +539,16 @@
 
                         if (drawMeasurements) {
                             drawMeasurementsOverlay(pdf, x, y, drawW, drawH, cardW, cardH, window.studioConfig.bleedMm, window.studioConfig.safeMarginMm);
+                        }
+
+                        // Draw full-page cut lines once after the last card on this page so lines sit cleanly on top without double-drawing
+                        const isLastCardOnPage = (pageCardIndex === cardsPerPage - 1) || (index === cardImages.length - 1);
+                        if (drawFullCutLines && isLastCardOnPage) {
+                            const pageStartIdx = Math.floor(index / cardsPerPage) * cardsPerPage;
+                            const cardsOnThisPage = Math.min(cardsPerPage, cardImages.length - pageStartIdx);
+                            const activeColsOnPage = Math.min(cols, cardsOnThisPage);
+                            const activeRowsOnPage = Math.ceil(cardsOnThisPage / cols);
+                            drawFullPageCutLines(pdf, pageW, pageH, startX, startY, drawW, drawH, activeColsOnPage, activeRowsOnPage, gap);
                         }
                     } else {
                         const htmlImg = await loadImage(img.dataUrl);

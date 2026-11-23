@@ -278,6 +278,11 @@ if ($activeProject) {
                                 </div>
 
                                 <div class="flex items-center space-x-2">
+                                    <input type="checkbox" id="pdf_full_cut_lines" class="rounded border-slate-800 text-indigo-600 bg-slate-950 focus:ring-indigo-500">
+                                    <label for="pdf_full_cut_lines" class="text-xs font-medium text-slate-300 cursor-pointer select-none">Draw Full-Page Cut Lines (for Scissor Cutting)</label>
+                                </div>
+
+                                <div class="flex items-center space-x-2">
                                     <input type="checkbox" id="pdf_draw_bleed" class="rounded border-slate-800 text-indigo-600 bg-slate-950 focus:ring-indigo-500">
                                     <label for="pdf_draw_bleed" class="text-xs font-medium text-slate-300 cursor-pointer select-none">Include Physical Bleed Margins</label>
                                 </div>
