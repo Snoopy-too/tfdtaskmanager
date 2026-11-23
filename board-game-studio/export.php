@@ -332,6 +332,18 @@ if ($activeProject) {
                             </div>
 
                             <div class="space-y-4">
+                                <div id="pdf-grid-container" class="hidden space-y-2">
+                                    <label for="pdf_card_gap" class="block text-xs font-semibold text-slate-300">Card Sheet Layout &amp; Cut Spacing</label>
+                                    <select id="pdf_card_gap" class="w-full bg-slate-950 border border-slate-800 text-slate-100 text-xs rounded-xl focus:ring-indigo-500 p-2.5">
+                                        <option value="0" selected>0 mm — Shared Cut Lines (Fastest guillotine cutting, max cards/sheet)</option>
+                                        <option value="2">2 mm — Tight Spacing (Individual borders, fits 3×3 Poker on A4)</option>
+                                        <option value="4">4 mm — Wide Spacing (Extra room for scissor cutting)</option>
+                                    </select>
+                                    <div id="pdf-grid-info" class="p-3 rounded-xl text-xs space-y-1">
+                                        <!-- Populated dynamically by JS -->
+                                    </div>
+                                </div>
+
                                 <div id="pdf-tiling-container" class="space-y-2">
                                     <label for="pdf_tiling" class="block text-xs font-semibold text-slate-300">Multi-Sheet Assembly &amp; Print Scale</label>
                                     <select id="pdf_tiling" class="w-full bg-slate-950 border border-slate-800 text-slate-100 text-xs rounded-xl focus:ring-indigo-500 p-2.5">

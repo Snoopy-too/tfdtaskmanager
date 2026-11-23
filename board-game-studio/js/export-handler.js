@@ -44,10 +44,12 @@
         }
         const tilingSelect = document.getElementById('pdf_tiling');
         const printModeSelect = document.getElementById('pdf_print_mode');
+        const cardGapSelect = document.getElementById('pdf_card_gap');
         if (pageSizeSelect) pageSizeSelect.addEventListener('change', checkTilingVisibility);
         if (orientationSelect) orientationSelect.addEventListener('change', checkTilingVisibility);
         if (tilingSelect) tilingSelect.addEventListener('change', checkTilingVisibility);
         if (printModeSelect) printModeSelect.addEventListener('change', checkTilingVisibility);
+        if (cardGapSelect) cardGapSelect.addEventListener('change', checkTilingVisibility);
 
         const runBtn = document.getElementById('btn-run-export');
         if (runBtn) {

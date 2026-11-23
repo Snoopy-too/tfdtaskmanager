@@ -354,7 +354,8 @@
                 const isA3Canvas = (Math.abs(cardW - 420) < 15 && Math.abs(cardH - 297) < 15) || (Math.abs(cardW - 297) < 15 && Math.abs(cardH - 420) < 15);
 
                 let margin = 10;
-                let gap = 2;
+                const cardGapEl = document.getElementById('pdf_card_gap');
+                let gap = cardGapEl ? Math.max(0, parseFloat(cardGapEl.value) || 0) : 0;
                 let drawW = cardW;
                 let drawH = cardH;
                 let cols = 1;
@@ -366,6 +367,11 @@
                 let isTiled = false;
                 let availW = pageW - (margin * 2);
                 let availH = pageH - (margin * 2);
+
+                // Safe printable area for multi-card grid sheets (6mm minimum margin supports standard printers and fits 3x3 poker cards on A4)
+                const gridMinMargin = 6;
+                const gridAvailW = pageW - (gridMinMargin * 2);
+                const gridAvailH = pageH - (gridMinMargin * 2);
 
                 const tilingContainer = document.getElementById('pdf-tiling-container');
                 const isTilingVisible = tilingContainer && !tilingContainer.classList.contains('hidden');
@@ -392,10 +398,10 @@
                 } else {
                     let scaleFactor = 1.0;
 
-                    cols = Math.floor((availW + gap) / (drawW + gap));
-                    rows = Math.floor((availH + gap) / (drawH + gap));
+                    cols = Math.floor((gridAvailW + gap) / (drawW + gap));
+                    rows = Math.floor((gridAvailH + gap) / (drawH + gap));
 
-                    // Apply multi-sheet or single-sheet tiling if the component is larger than 1 page OR if the user explicitly chose a multi-sheet split
+                    // Apply multi-sheet or single-sheet tiling if the component is larger than 1 page OR if the multi-sheet splitter is active
                     if (cols === 0 || rows === 0 || (isTilingVisible && tilingMode && tilingMode.startsWith('split_'))) {
                         const tiling = tilingMode;
                         if (tiling === 'actual_1page') {
@@ -448,8 +454,8 @@
 
                     const gridW = (cols * drawW) + ((cols - 1) * gap);
                     const gridH = (rows * drawH) + ((rows - 1) * gap);
-                    startX = (isTilingVisible && tilingMode === 'actual_1page') ? (pageW - drawW) / 2 : margin + ((availW - gridW) / 2);
-                    startY = (isTilingVisible && tilingMode === 'actual_1page') ? (pageH - drawH) / 2 : margin + ((availH - gridH) / 2);
+                    startX = (pageW - gridW) / 2;
+                    startY = (pageH - gridH) / 2;
                 }
 
                 const pdf = new jsPDF({
@@ -489,7 +495,12 @@
                         pdf.addImage(cardDataUrl, imgFormat, x, y, drawW, drawH, undefined, 'FAST');
 
                         if (drawCropMarks) {
-                            drawPageCropMarks(pdf, x, y, drawW, drawH, col, row, cols, rows, gap);
+                            const pageStartIdx = Math.floor(index / cardsPerPage) * cardsPerPage;
+                            const cardsOnThisPage = Math.min(cardsPerPage, cardImages.length - pageStartIdx);
+                            const rowStartCardIdx = row * cols;
+                            const colsInThisRow = Math.min(cols, cardsOnThisPage - rowStartCardIdx);
+                            const rowsInThisCol = Math.ceil(Math.max(0, cardsOnThisPage - col) / cols);
+                            drawPageCropMarks(pdf, x, y, drawW, drawH, col, row, colsInThisRow, rowsInThisCol, gap);
                         }
 
                         if (drawMeasurements) {
@@ -601,10 +612,14 @@
         }
 
         const tilingContainer = document.getElementById('pdf-tiling-container');
+        const gridContainer = document.getElementById('pdf-grid-container');
+        const gridInfoBox = document.getElementById('pdf-grid-info');
+        const cardGapEl = document.getElementById('pdf_card_gap');
         const warningBox = document.getElementById('pdf-tiling-warning');
 
         if (isPrecut) {
             if (tilingContainer) tilingContainer.classList.add('hidden');
+            if (gridContainer) gridContainer.classList.add('hidden');
             return;
         }
 
@@ -618,6 +633,44 @@
         const selectedDims = pageDims[pageSize] || pageDims.a4;
         const pageW = orientation === 'portrait' ? selectedDims.w : selectedDims.h;
         const pageH = orientation === 'portrait' ? selectedDims.h : selectedDims.w;
+
+        const gridMinMargin = 6;
+        const cardGap = cardGapEl ? Math.max(0, parseFloat(cardGapEl.value) || 0) : 0;
+        const gridAvailW = pageW - (gridMinMargin * 2);
+        const gridAvailH = pageH - (gridMinMargin * 2);
+        const gridCols = Math.floor((gridAvailW + cardGap) / (cardW + cardGap));
+        const gridRows = Math.floor((gridAvailH + cardGap) / (cardH + cardGap));
+        const fitsOnSingleSheet = (gridCols >= 1 && gridRows >= 1);
+
+        if (fitsOnSingleSheet) {
+            if (tilingContainer) tilingContainer.classList.add('hidden');
+            if (gridContainer) gridContainer.classList.remove('hidden');
+            if (orientNote) orientNote.textContent = '';
+
+            if (gridInfoBox) {
+                const perPage = gridCols * gridRows;
+                const gridW = (gridCols * cardW) + ((gridCols - 1) * cardGap);
+                const gridH = (gridRows * cardH) + ((gridRows - 1) * cardGap);
+                const marginX = ((pageW - gridW) / 2).toFixed(1);
+                const marginY = ((pageH - gridH) / 2).toFixed(1);
+                const sheetLabel = pageSize.toUpperCase();
+                const gapNote = cardGap === 0
+                    ? 'Cards touch along shared cut lines with outer crop marks in the page margins for fast straight-edge cutting.'
+                    : `Cards have a ${cardGap} mm gap with crop marks around each card.`;
+
+                gridInfoBox.className = "p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-xs text-emerald-300 space-y-1";
+                gridInfoBox.innerHTML = `
+                    <div class="font-bold flex items-center gap-1.5 text-emerald-400">
+                        <span>✅ ${gridCols}×${gridRows} Grid (${perPage} ${perPage === 1 ? 'component' : 'cards'} per ${sheetLabel} sheet) — 100% Actual Size</span>
+                    </div>
+                    <p>Centered at <strong>${cardW}×${cardH} mm</strong> with <strong>${marginX} mm</strong> left/right and <strong>${marginY} mm</strong> top/bottom margins. ${gapNote}</p>
+                    <p class="text-[11px] text-amber-300/90 pt-0.5 font-medium">💡 <strong>Print Tip:</strong> Choose <strong>"Actual Size / 100%"</strong> in your printer dialog so cards measure exact physical dimensions.</p>
+                `;
+            }
+            return;
+        }
+
+        if (gridContainer) gridContainer.classList.add('hidden');
 
         const margin = 10;
         const availW = pageW - (margin * 2);
