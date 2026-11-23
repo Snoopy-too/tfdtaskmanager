@@ -17,8 +17,19 @@ $userService = $container->get(UserService::class);
 $currentUserId = SecurityHelper::getCurrentUserId() ?? 0;
 
 $selectedProjectId = isset($_GET['project_id']) && $_GET['project_id'] !== '' ? (int)$_GET['project_id'] : null;
-$selectedStatus = isset($_GET['status']) && $_GET['status'] !== '' ? $_GET['status'] : null;
 $onlyBugs = isset($_GET['only_bugs']) && $_GET['only_bugs'] === '1';
+$allowedStatuses = ['To Do', 'In Progress', 'Done'];
+$rawStatus = isset($_GET['status']) ? trim((string)$_GET['status']) : '';
+if ($onlyBugs) {
+    $selectedStatus = null;
+} elseif ($rawStatus === 'all') {
+    $selectedStatus = null;
+} elseif (in_array($rawStatus, $allowedStatuses, true)) {
+    $selectedStatus = $rawStatus;
+} else {
+    // Default to "To Do" when no explicit status filter is requested
+    $selectedStatus = 'To Do';
+}
 $sortBy = $_GET['sort_by'] ?? '';
 
 $projects = $projectService->getAllProjects($currentUserId);
@@ -103,16 +114,40 @@ require_once __DIR__ . '/templates/header.php';
 // Prepare Single-Row Sticky Header Actions
 ob_start();
 ?>
-<button type="button" onclick="toggleCollapsible('create-task-panel')"
-    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm hover:shadow transition duration-150">
-    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-    <span>New Task</span>
-</button>
+<div class="flex items-center gap-2.5 flex-wrap">
+    <form action="index.php" method="GET" class="flex items-center gap-1.5 m-0">
+        <?php if ($onlyBugs): ?>
+            <input type="hidden" name="only_bugs" value="1">
+        <?php elseif ($rawStatus !== ''): ?>
+            <input type="hidden" name="status" value="<?php echo SecurityHelper::escape($rawStatus); ?>">
+        <?php endif; ?>
+        <?php if ($sortBy !== ''): ?>
+            <input type="hidden" name="sort_by" value="<?php echo SecurityHelper::escape($sortBy); ?>">
+        <?php endif; ?>
+        <label for="header-project-filter" class="sr-only">Filter by Project</label>
+        <select id="header-project-filter" name="project_id" onchange="this.form.submit()"
+            aria-label="Filter tasks by project"
+            class="bg-slate-900/80 border border-slate-700/80 text-slate-200 text-xs font-medium rounded-lg px-2.5 py-1.5 pr-7 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none cursor-pointer transition max-w-[220px]">
+            <option value="">All Projects</option>
+            <?php foreach ($projects as $proj): ?>
+                <option value="<?php echo $proj->getId(); ?>" <?php echo $selectedProjectId === $proj->getId() ? 'selected' : ''; ?>>
+                    <?php echo SecurityHelper::escape(($proj->isBoardGame() ? '🎲 ' : '') . $proj->getName() . ($proj->isPrivate() ? ' (🔒)' : '')); ?>
+                </option>
+            <?php endforeach; ?>
+        </select>
+    </form>
+
+    <button type="button" onclick="toggleCollapsible('create-task-panel')"
+        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm hover:shadow transition duration-150">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        <span>New Task</span>
+    </button>
+</div>
 <?php
 $headerActionsHtml = ob_get_clean();
 
 $subtitle = ($selectedProjectId !== null && $activeProj)
-    ? 'Filtered by: "' . SecurityHelper::escape($activeProj->getName()) . '" &bull; <a href="index.php" class="text-indigo-400 hover:underline font-medium">Show All</a>'
+    ? 'Filtered by: "' . SecurityHelper::escape($activeProj->getName()) . '" &bull; <a href="index.php' . ($rawStatus !== '' ? '?status=' . urlencode($rawStatus) : '') . '" class="text-indigo-400 hover:underline font-medium">Show All Projects</a>'
     : $totalCount . ' total';
 
 // Render the single-row sticky-top header
@@ -215,7 +250,7 @@ renderPageHeader('Tasks', $subtitle, $headerActionsHtml);
                 return 'index.php' . (!empty($params) ? '?' . http_build_query($params) : '');
             };
             ?>
-            <a href="<?php echo $makeQuery(null, null); ?>"
+            <a href="<?php echo $makeQuery('all', null); ?>"
                 class="filter-tab <?php echo ($selectedStatus === null && !$onlyBugs) ? 'is-active' : ''; ?>">
                 <span>All Tasks</span>
                 <span class="text-[11px] px-1.5 py-0.2 rounded-full bg-slate-800/60 font-semibold"><?php echo $totalCount; ?></span>
@@ -280,7 +315,7 @@ renderPageHeader('Tasks', $subtitle, $headerActionsHtml);
                                 </p>
                                 <?php if ($hasFiltersActive || $selectedStatus): ?>
                                     <div class="pt-2">
-                                        <a href="index.php" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium">&larr; Reset all filters</a>
+                                        <a href="index.php?status=all" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium">&larr; Reset all filters</a>
                                     </div>
                                 <?php endif; ?>
                             </div>
