@@ -52,11 +52,9 @@ $error = '';
 $success = '';
 $csrfToken = SecurityHelper::generateCsrfToken();
 
-// Fetch all projects accessible to current user
+// Fetch all projects accessible to current user (every project has a Studio by default)
 $allProjects = $projectService->getAllProjects($currentUserId);
-
-// Filter ONLY Board Game projects
-$boardGameProjects = array_values(array_filter($allProjects, fn($p) => $p->isBoardGame()));
+$boardGameProjects = $allProjects;
 
 // Active project selection
 $activeProjectId = null;
@@ -71,15 +69,14 @@ if (isset($_GET['project_id']) && $_GET['project_id'] !== '') {
 $activeProject = null;
 if ($activeProjectId) {
     $activeProject = $projectService->getProjectById($activeProjectId, $currentUserId);
-    if (!$activeProject || !$activeProject->isBoardGame()) {
+    if (!$activeProject) {
         $activeProjectId = null;
-        $activeProject = null;
         unset($_SESSION['last_project_id']);
     }
 }
 
-// Handle Quick Creation of a Board Game Project
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'create_boardgame_project') {
+// Handle Quick Creation of a Project with Studio
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && in_array($_POST['action'], ['create_boardgame_project', 'create_studio_project'], true)) {
     $submittedToken = $_POST['csrf_token'] ?? '';
     if (!SecurityHelper::verifyCsrfToken($submittedToken)) {
         $error = 'Security check failed. Please try again.';
@@ -87,18 +84,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $name = trim($_POST['name'] ?? '');
         $description = trim($_POST['description'] ?? '');
         $isPrivate = isset($_POST['is_private']) && $_POST['is_private'] === '1';
+        $isBoardGame = isset($_POST['is_boardgame']) && $_POST['is_boardgame'] === '1';
+        $classification = $isBoardGame ? 'boardgame' : 'standard';
 
         if ($name === '') {
             $error = 'Project name cannot be empty.';
         } else {
             try {
-                $newProject = $projectService->createProject($name, $description, $isPrivate, $currentUserId, true, 'boardgame');
+                $newProject = $projectService->createProject($name, $description, $isPrivate, $currentUserId, $isBoardGame, $classification);
                 header("Location: index.php?project_id=" . $newProject->getId());
                 exit;
             } catch (ValidationException $e) {
                 $error = $e->getMessage();
             } catch (\Exception $e) {
-                $error = 'Failed to create board game: ' . $e->getMessage();
+                $error = 'Failed to create project: ' . $e->getMessage();
             }
         }
     }
@@ -311,7 +310,7 @@ if ($activeProjectId) {
     }
 
     if (!empty($boardGameProjects)) {
-        $pids = array_map(fn($p) => $p->getId(), $boardGameProjects);
+        $pids = array_map(fn($p) => (int)$p->getId(), $boardGameProjects);
         $inClause = implode(',', $pids);
 
         try {
@@ -351,7 +350,7 @@ if ($activeProject) {
     <div class="flex items-center gap-2">
         <button type="button" onclick="toggleCollapsible('new-boardgame-panel')" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs rounded-lg shadow-sm transition">
             <i class="bi bi-plus-lg"></i>
-            <span>New Board Game</span>
+            <span>New Project</span>
         </button>
         <a href="assets.php?project_id=" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium text-xs rounded-lg border border-slate-700 transition" title="Manage Global Assets">
             <i class="bi bi-images"></i>
@@ -360,7 +359,7 @@ if ($activeProject) {
     </div>
     <?php
     $actionsHtml = ob_get_clean();
-    renderPageHeader('Game Studio', count($boardGameProjects) . ' Games', $actionsHtml);
+    renderPageHeader('Studio', count($boardGameProjects) . ' Projects', $actionsHtml);
 }
 ?>
 
@@ -385,15 +384,15 @@ if ($activeProject) {
         <!-- VIEW 1: BOARD GAME PROJECTS CARDS VIEW                          -->
         <!-- ============================================================== -->
 
-        <!-- Collapsible Create Board Game Form Panel -->
+        <!-- Collapsible Create Project Form Panel -->
         <div id="new-boardgame-panel" class="form-panel-collapsible mb-6">
             <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-800">
                 <div>
                     <h2 class="text-base font-bold text-slate-100 flex items-center gap-2">
-                        <span>🎲</span>
-                        <span>Create New Board Game Project</span>
+                        <span>🎨</span>
+                        <span>Create New Project</span>
                     </h2>
-                    <p class="text-xs text-slate-400">Add a new board game to start designing card sheets, tokens, boards, and rulebooks.</p>
+                    <p class="text-xs text-slate-400">Every project includes a Studio for building assets, templates, datasets, documents, and print sheets.</p>
                 </div>
                 <button type="button" onclick="toggleCollapsible('new-boardgame-panel')" class="text-slate-400 hover:text-slate-200 text-sm font-semibold p-1">
                     &times; Close
@@ -402,14 +401,25 @@ if ($activeProject) {
 
             <form action="index.php" method="POST" class="space-y-4">
                 <input type="hidden" name="csrf_token" value="<?php echo SecurityHelper::escape($csrfToken); ?>">
-                <input type="hidden" name="action" value="create_boardgame_project">
+                <input type="hidden" name="action" value="create_studio_project">
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
-                        <label for="bg_name" class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">Game Title *</label>
+                        <label for="bg_name" class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">Project Name *</label>
                         <input type="text" id="bg_name" name="name" required
-                            placeholder="e.g., Mystic Realms, Galaxy Express, Royal Duel"
+                            placeholder="e.g., Marketing Assets, School Printables, Royal Duel"
                             class="w-full bg-slate-950/60 border border-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 rounded-lg px-3 py-2 text-slate-100 text-sm outline-none transition">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">Classification</label>
+                        <label class="flex items-center gap-2.5 p-2 bg-slate-950/40 border border-slate-800 rounded-lg hover:border-slate-700 transition cursor-pointer select-none">
+                            <input type="checkbox" id="bg_is_boardgame" name="is_boardgame" value="1"
+                                class="rounded bg-slate-900 border-slate-700 text-purple-600 focus:ring-purple-500 w-4 h-4">
+                            <span class="text-xs font-medium text-slate-200 flex items-center gap-1.5">
+                                <span>🎲</span> Board Game Project
+                            </span>
+                        </label>
                     </div>
 
                     <div>
@@ -418,16 +428,16 @@ if ($activeProject) {
                             <input type="checkbox" id="bg_is_private" name="is_private" value="1"
                                 class="rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-indigo-500 w-4 h-4">
                             <span class="text-xs font-medium text-slate-200 flex items-center gap-1.5">
-                                <span>🔒</span> Private Game (Only visible to you)
+                                <span>🔒</span> Private Project (Only visible to you)
                             </span>
                         </label>
                     </div>
                 </div>
 
                 <div>
-                    <label for="bg_description" class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">Game Concept & Description (Optional)</label>
+                    <label for="bg_description" class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">Description (Optional)</label>
                     <textarea id="bg_description" name="description" rows="2"
-                        placeholder="Theme, target player count, core mechanics, or component summary..."
+                        placeholder="Short summary of project goals, assets, or components..."
                         class="w-full bg-slate-950/60 border border-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 rounded-lg px-3 py-2 text-slate-100 text-sm outline-none transition"></textarea>
                 </div>
 
@@ -443,20 +453,20 @@ if ($activeProject) {
         </div>
 
         <?php if (empty($boardGameProjects)): ?>
-            <!-- Empty State: No Board Game Projects -->
+            <!-- Empty State: No Projects -->
             <div class="p-12 text-center bg-slate-900/40 border border-slate-800/80 rounded-2xl max-w-xl mx-auto my-8 space-y-5">
                 <div class="w-14 h-14 rounded-2xl bg-purple-500/10 text-purple-400 border border-purple-500/20 flex items-center justify-center text-3xl mx-auto">
-                    🎲
+                    🎨
                 </div>
                 <div class="space-y-1.5 text-center">
-                    <h2 class="text-lg font-bold text-slate-200">No Board Game Projects Found</h2>
+                    <h2 class="text-lg font-bold text-slate-200">No Projects Found</h2>
                     <p class="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
-                        To access the studio tools (Components, Assets, Datasets, Rulebooks, and Export sheets), create a board game project or classify an existing project as a 'Board Game'.
+                        Create a project to access the Studio tools (Components, Assets, Datasets, Rulebooks, and Export sheets).
                     </p>
                 </div>
                 <div class="flex items-center justify-center gap-3 pt-2">
                     <button type="button" onclick="toggleCollapsible('new-boardgame-panel')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg transition shadow-sm">
-                        + Create First Board Game
+                        + Create First Project
                     </button>
                     <a href="../projects.php" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium rounded-lg border border-slate-700 transition">
                         Manage Projects
@@ -494,8 +504,8 @@ if ($activeProject) {
                             <!-- Card Header: Icon + Title + Privacy Badge -->
                             <div class="flex items-center justify-between gap-2 mb-1.5">
                                 <div class="flex items-center gap-2 min-w-0">
-                                    <div class="w-7 h-7 rounded-lg bg-indigo-500/15 border border-indigo-500/25 text-indigo-400 flex items-center justify-center text-sm flex-shrink-0">
-                                        🎲
+                                    <div class="w-7 h-7 rounded-lg bg-indigo-500/15 border border-indigo-500/25 text-indigo-400 flex items-center justify-center text-sm flex-shrink-0" title="<?php echo $bgp->isBoardGame() ? 'Board Game' : 'Standard Project'; ?>">
+                                        <?php echo $bgp->isBoardGame() ? '🎲' : '📁'; ?>
                                     </div>
                                     <div class="min-w-0">
                                         <a href="index.php?project_id=<?php echo $pid; ?>" class="text-xs sm:text-sm font-bold text-slate-100 hover:text-indigo-300 transition truncate block" title="<?php echo SecurityHelper::escape($bgp->getName()); ?>">

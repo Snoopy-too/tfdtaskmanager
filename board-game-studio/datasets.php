@@ -20,16 +20,16 @@ $error = '';
 $success = '';
 $csrfToken = SecurityHelper::generateCsrfToken();
 
-// Projects dropdown - only board games
+// Projects dropdown - all accessible projects have a Studio by default
 $projects = $projectService->getAllProjects($currentUserId);
-$boardGameProjects = array_values(array_filter($projects, fn($p) => $p->isBoardGame()));
+$boardGameProjects = $projects;
 
 $activeProjectId = (isset($_GET['project_id']) && $_GET['project_id'] !== '') ? (int)$_GET['project_id'] : null;
 
 if (!$activeProjectId && isset($_SESSION['last_project_id'])) {
     $candidateId = (int)$_SESSION['last_project_id'];
     $candProject = $projectService->getProjectById($candidateId, $currentUserId);
-    if ($candProject && $candProject->isBoardGame()) {
+    if ($candProject) {
         $activeProjectId = $candidateId;
     }
 }
@@ -40,7 +40,7 @@ if (!$activeProjectId) {
 }
 
 $activeProject = $projectService->getProjectById($activeProjectId, $currentUserId);
-if (!$activeProject || !$activeProject->isBoardGame()) {
+if (!$activeProject) {
     unset($_SESSION['last_project_id']);
     header("Location: index.php");
     exit;

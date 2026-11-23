@@ -19,19 +19,19 @@ $csrfToken = SecurityHelper::generateCsrfToken();
 
 $currentUserId = (int)($_SESSION['user_id'] ?? 0);
 
-// Projects dropdown - only board games
+// Projects dropdown - all accessible projects have a Studio by default
 $projects = $projectService->getAllProjects($currentUserId);
-$boardGameProjects = array_values(array_filter($projects, fn($p) => $p->isBoardGame()));
+$boardGameProjects = $projects;
 
 $isExplicitGlobal = isset($_GET['project_id']) && ($_GET['project_id'] === '' || $_GET['project_id'] === 'global');
 $activeProjectId = (isset($_GET['project_id']) && $_GET['project_id'] !== '' && $_GET['project_id'] !== 'global') ? (int)$_GET['project_id'] : null;
 
-// If neither a project nor explicit global was requested, redirect to index to choose a board game
+// If neither a project nor explicit global was requested, redirect to index to choose a project
 if ($activeProjectId === null && !$isExplicitGlobal) {
     if (isset($_SESSION['last_project_id'])) {
         $candidateId = (int)$_SESSION['last_project_id'];
         $candProject = $projectService->getProjectById($candidateId, $currentUserId);
-        if ($candProject && $candProject->isBoardGame()) {
+        if ($candProject) {
             $activeProjectId = $candidateId;
         } else {
             unset($_SESSION['last_project_id']);
@@ -54,7 +54,7 @@ if ($activeProjectId) {
     $activeProject = $projectService->getProjectById($activeProjectId, $currentUserId);
 }
 
-if ($activeProjectId && (!$activeProject || !$activeProject->isBoardGame())) {
+if ($activeProjectId && !$activeProject) {
     unset($_SESSION['last_project_id']);
     header("Location: index.php");
     exit;
@@ -145,22 +145,22 @@ if ($activeProject) {
             <div class="flex items-center gap-3">
                 <a href="index.php" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition duration-150 border border-slate-700/60">
                     <i class="bi bi-arrow-left"></i>
-                    <span>All Games</span>
+                    <span>All Projects</span>
                 </a>
                 <div class="h-4 w-[1px] bg-slate-800 hidden sm:block"></div>
                 <div class="text-sm font-bold text-slate-100 flex items-center gap-2">
                     <span>🌐</span>
-                    <span>Global Asset Library <span class="text-xs text-slate-400 font-normal">(Shared across all games)</span></span>
+                    <span>Global Asset Library <span class="text-xs text-slate-400 font-normal">(Shared across all projects)</span></span>
                 </div>
             </div>
             <div class="flex items-center gap-2">
-                <label for="project_select" class="text-xs text-slate-400 font-semibold uppercase tracking-wider">Game:</label>
+                <label for="project_select" class="text-xs text-slate-400 font-semibold uppercase tracking-wider">Project:</label>
                 <form method="GET" class="m-0">
                     <select id="project_select" name="project_id" onchange="this.form.submit()" class="bg-slate-950 border border-slate-700/80 text-slate-100 text-xs font-semibold rounded-lg focus:ring-1 focus:ring-indigo-500 py-1.5 pl-2.5 pr-8 cursor-pointer">
                         <option value="" selected>None (Global Library)</option>
                         <?php foreach ($boardGameProjects as $bgp): ?>
                             <option value="<?php echo $bgp->getId(); ?>">
-                                <?php echo SecurityHelper::escape('🎲 ' . $bgp->getName()); ?>
+                                <?php echo SecurityHelper::escape(($bgp->isBoardGame() ? '🎲 ' : '📁 ') . $bgp->getName()); ?>
                             </option>
                         <?php endforeach; ?>
                     </select>

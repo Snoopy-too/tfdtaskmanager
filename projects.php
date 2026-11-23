@@ -258,17 +258,10 @@ renderPageHeader('Projects', count($projects) . ' projects', $headerActionsHtml)
                                        class="text-indigo-400 hover:text-indigo-300 font-medium transition">
                                         Tasks &rarr;
                                     </a>
-                                    <?php if ($project->isBoardGame()): ?>
-                                        <a href="board-game-studio/index.php?project_id=<?php echo $project->getId(); ?>"
-                                           class="text-purple-400 hover:text-purple-300 font-semibold transition flex items-center gap-1" title="Open in Board Game Studio">
-                                            <span>Studio</span> &rarr;
-                                        </a>
-                                    <?php else: ?>
-                                        <a href="board-game-studio/index.php?project_id=<?php echo $project->getId(); ?>"
-                                           class="text-slate-500 hover:text-slate-300 transition" title="Open in Board Game Studio">
-                                            Studio &rarr;
-                                        </a>
-                                    <?php endif; ?>
+                                    <a href="board-game-studio/index.php?project_id=<?php echo $project->getId(); ?>"
+                                       class="text-purple-400 hover:text-purple-300 font-semibold transition flex items-center gap-1" title="Open in Studio">
+                                        <span>Studio</span> &rarr;
+                                    </a>
                                 </div>
                             </td>
                         </tr>
