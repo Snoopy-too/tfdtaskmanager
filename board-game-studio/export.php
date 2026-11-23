@@ -240,8 +240,8 @@ if ($activeProject) {
         </div>
 
         <?php if ($activeTemplate): ?>
-            <!-- Collapsible Export Settings Panel -->
-            <div id="export-settings-panel" class="form-panel-collapsible mb-6">
+            <!-- Collapsible Export Settings Panel (Open by default) -->
+            <div id="export-settings-panel" class="form-panel-collapsible is-open mb-6">
                 <div class="form-panel-collapsible-inner bg-slate-900 border border-indigo-500/20 rounded-2xl p-6 shadow-xl space-y-6">
                     <div class="flex items-center justify-between border-b border-slate-800 pb-3">
                         <div class="flex items-center space-x-3">
