@@ -347,6 +347,24 @@ try {
     ");
     echo "- 'bg_sandbox_rooms' table created.\n";
 
+    // 17. Public Studio Service Inquiries table
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS `service_inquiries` (
+            `id` INT AUTO_INCREMENT PRIMARY KEY,
+            `name` VARCHAR(100) NOT NULL,
+            `email` VARCHAR(191) NOT NULL,
+            `project_title` VARCHAR(150) NOT NULL DEFAULT '',
+            `services_json` JSON NOT NULL,
+            `stage` VARCHAR(50) NOT NULL DEFAULT 'concept',
+            `details` TEXT NOT NULL,
+            `status` ENUM('New', 'Contacted', 'Archived') NOT NULL DEFAULT 'New',
+            `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            INDEX `idx_service_inquiries_status` (`status`),
+            INDEX `idx_service_inquiries_created` (`created_at`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ");
+    echo "- 'service_inquiries' table created.\n";
+
 
     // Seed default Super-Admin if not exists
     $adminEmail = 'admin@tfdtaskmgr.local';

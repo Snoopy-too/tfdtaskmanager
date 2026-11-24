@@ -32,6 +32,8 @@ use App\Infrastructure\Repository\PDOBgSandboxRepository;
 use App\Application\Services\BgSandboxService;
 use App\Domain\Sandbox\SandboxStateSchema;
 use App\Infrastructure\Http\LobbyPublishClient;
+use App\Infrastructure\Repository\PDOServiceInquiryRepository;
+use App\Application\Services\ServiceInquiryService;
 use PDO;
 
 class DIContainer
@@ -183,6 +185,16 @@ class DIContainer
             return new BgRulebookService(
                 $this->get(PDOBgRulebookRepository::class),
                 $this->get(PDOBgGlossaryRepository::class)
+            );
+        };
+
+        $this->services[PDOServiceInquiryRepository::class] = function() {
+            return new PDOServiceInquiryRepository($this->get(PDO::class));
+        };
+
+        $this->services[ServiceInquiryService::class] = function() {
+            return new ServiceInquiryService(
+                $this->get(PDOServiceInquiryRepository::class)
             );
         };
     }

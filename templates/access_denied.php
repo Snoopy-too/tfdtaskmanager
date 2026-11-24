@@ -50,8 +50,11 @@ use App\Infrastructure\Security\SecurityHelper;
                 <?php echo !empty($authError) ? SecurityHelper::escape($authError) : 'The Task Manager and Development Studio is reserved exclusively for The Flying Dutchmen administrators.'; ?>
             </p>
 
-            <div class="flex flex-col sm:flex-row gap-3 justify-center">
-                <a href="https://theflyingdutchmen.games/" class="px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-sm transition">
+            <div class="flex flex-col sm:flex-row gap-3 justify-center flex-wrap">
+                <a href="services.php" class="px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white-force font-medium text-sm transition">
+                    Studio Services
+                </a>
+                <a href="https://theflyingdutchmen.games/" class="px-5 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition border border-slate-700">
                     Return to Home
                 </a>
                 <a href="logout.php" class="px-5 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition border border-slate-700">

@@ -15,6 +15,7 @@ $isDashboardActive = !$in_studio && in_array($current_page, ['index.php', 'task_
 $isProjectsActive = !$in_studio && ($current_page === 'projects.php');
 $isArchiveActive = !$in_studio && ($current_page === 'archive.php');
 $isMeetingsActive = !$in_studio && in_array($current_page, ['meetings.php', 'meeting_detail.php'], true);
+$isInquiriesActive = !$in_studio && ($current_page === 'inquiries.php');
 $isUsersActive = !$in_studio && ($current_page === 'users.php');
 ?>
 <!DOCTYPE html>
@@ -382,6 +383,18 @@ $isUsersActive = !$in_studio && ($current_page === 'users.php');
                 </a>
 
                 <?php if (SecurityHelper::getCurrentUserRole() === 'super_admin'): ?>
+                    <!-- Service Inquiries -->
+                    <a href="<?php echo $base_url; ?>inquiries.php" class="sidebar-nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition duration-150 <?php echo $isInquiriesActive ? 'bg-indigo-600/15 text-indigo-400 border border-indigo-500/30 font-semibold shadow-sm' : 'text-slate-300 hover:text-white hover:bg-slate-800/60 border border-transparent'; ?>" title="Inquiries">
+                        <i class="sidebar-item-icon bi bi-envelope-paper text-lg flex-shrink-0 <?php echo $isInquiriesActive ? 'text-indigo-400' : 'text-slate-400'; ?>"></i>
+                        <span class="sidebar-item-label whitespace-nowrap">Inquiries</span>
+                    </a>
+
+                    <!-- Public Services Page Preview -->
+                    <a href="<?php echo $base_url; ?>services.php" class="sidebar-nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition duration-150 text-slate-300 hover:text-white hover:bg-slate-800/60 border border-transparent" title="Services Sales Page">
+                        <i class="sidebar-item-icon bi bi-megaphone text-lg flex-shrink-0 text-slate-400"></i>
+                        <span class="sidebar-item-label whitespace-nowrap">Services Page</span>
+                    </a>
+
                     <!-- Users -->
                     <a href="<?php echo $base_url; ?>users.php" class="sidebar-nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition duration-150 <?php echo $isUsersActive ? 'bg-indigo-600/15 text-indigo-400 border border-indigo-500/30 font-semibold shadow-sm' : 'text-slate-300 hover:text-white hover:bg-slate-800/60 border border-transparent'; ?>" title="Users">
                         <i class="sidebar-item-icon bi bi-shield-lock text-lg flex-shrink-0 <?php echo $isUsersActive ? 'text-indigo-400' : 'text-slate-400'; ?>"></i>

@@ -980,3 +980,178 @@ body.sidebar-open {
     color: #4f46e5;
     border-color: rgba(99, 102, 241, 0.25);
 }
+
+/* ==========================================================================
+   12. PUBLIC STUDIO SERVICES SALES PAGE
+   Shares the Task Manager's tokens across Arcade, Light, Midnight & Casino themes
+   ========================================================================== */
+
+.sales-surface {
+    background-color: var(--color-surface, #131b2e);
+    border: 1px solid var(--color-border, #243452);
+    border-radius: 1rem;
+    transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.sales-surface-muted {
+    background-color: var(--color-surface-muted, #1e2942);
+    border: 1px solid var(--color-border, #243452);
+    border-radius: 0.875rem;
+}
+
+.sales-service-card {
+    background-color: var(--color-surface, #131b2e);
+    border: 1px solid var(--color-border, #243452);
+    border-radius: 1rem;
+    transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.sales-service-card:hover {
+    border-color: var(--color-primary, #6366f1);
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.35);
+}
+
+[data-theme="light"] .sales-surface,
+[data-theme="light"] .sales-service-card {
+    background-color: #ffffff !important;
+    border-color: #e2e8f0 !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+
+[data-theme="light"] .sales-service-card:hover {
+    border-color: var(--color-primary, #4f46e5) !important;
+    box-shadow: 0 14px 28px -10px rgba(79, 70, 229, 0.16);
+}
+
+[data-theme="light"] .sales-surface-muted {
+    background-color: #f8fafc !important;
+    border-color: #e2e8f0 !important;
+}
+
+.sales-hero-panel {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--color-surface, #131b2e);
+    border: 1px solid var(--color-border, #243452);
+    border-radius: 1.25rem;
+}
+
+.sales-hero-panel::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(circle at 85% 15%, var(--color-primary-soft, rgba(99, 102, 241, 0.18)) 0%, transparent 50%),
+        radial-gradient(circle at 10% 90%, rgba(16, 185, 129, 0.08) 0%, transparent 45%);
+    pointer-events: none;
+}
+
+[data-theme="light"] .sales-hero-panel {
+    background-color: #ffffff !important;
+    border-color: #e2e8f0 !important;
+    box-shadow: 0 4px 20px -6px rgba(15, 23, 42, 0.08);
+}
+
+.sales-icon-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 0.75rem;
+    background-color: var(--color-primary-soft, rgba(99, 102, 241, 0.15));
+    border: 1px solid var(--color-primary-muted, rgba(99, 102, 241, 0.35));
+    color: var(--color-primary, #818cf8);
+    flex-shrink: 0;
+}
+
+.sales-step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.625rem;
+    font-size: 0.75rem;
+    font-weight: 800;
+    background-color: var(--color-primary-soft, rgba(99, 102, 241, 0.15));
+    border: 1px solid var(--color-primary-muted, rgba(99, 102, 241, 0.35));
+    color: var(--color-primary, #818cf8);
+}
+
+.sales-package-featured {
+    border-color: var(--color-primary, #6366f1) !important;
+    box-shadow: 0 0 0 1px var(--color-primary-soft, rgba(99, 102, 241, 0.25)), 0 16px 32px -12px rgba(0, 0, 0, 0.35);
+}
+
+.sales-service-option {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.75rem 0.875rem;
+    border-radius: 0.75rem;
+    border: 1px solid var(--color-border, #243452);
+    background-color: var(--color-surface-muted, #1e2942);
+    color: var(--color-text, #e2e8f0);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    user-select: none;
+}
+
+.sales-service-option:hover {
+    border-color: var(--color-primary-muted, rgba(99, 102, 241, 0.5));
+}
+
+.sales-service-option:has(input:checked) {
+    border-color: var(--color-primary, #6366f1);
+    background-color: var(--color-primary-soft, rgba(99, 102, 241, 0.15));
+    color: var(--color-heading, #ffffff);
+}
+
+[data-theme="light"] .sales-service-option {
+    background-color: #f8fafc !important;
+    border-color: #cbd5e1 !important;
+    color: #1e293b !important;
+}
+
+[data-theme="light"] .sales-service-option:has(input:checked) {
+    background-color: rgba(79, 70, 229, 0.08) !important;
+    border-color: #4f46e5 !important;
+    color: #0f172a !important;
+}
+
+.sales-faq-item {
+    background-color: var(--color-surface, #131b2e);
+    border: 1px solid var(--color-border, #243452);
+    border-radius: 0.875rem;
+    overflow: hidden;
+}
+
+[data-theme="light"] .sales-faq-item {
+    background-color: #ffffff !important;
+    border-color: #e2e8f0 !important;
+}
+
+.sales-faq-item summary {
+    list-style: none;
+    cursor: pointer;
+}
+
+.sales-faq-item summary::-webkit-details-marker {
+    display: none;
+}
+
+.sales-faq-item[open] .sales-faq-chevron {
+    transform: rotate(180deg);
+}
+
+.sales-honeypot {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+}

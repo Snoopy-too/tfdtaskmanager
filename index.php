@@ -8,6 +8,15 @@ use App\Application\Services\TaskService;
 use App\Application\Services\ProjectService;
 use App\Application\Services\UserService;
 
+SecurityHelper::initSession();
+
+// Non-administrators (and admins explicitly previewing ?preview=services) see the public Studio Services sales page
+$previewServices = isset($_GET['preview']) && $_GET['preview'] === 'services';
+if (!SecurityHelper::isAdmin() || $previewServices) {
+    require __DIR__ . '/services.php';
+    exit();
+}
+
 SecurityHelper::requireLogin();
 
 $taskService = $container->get(TaskService::class);

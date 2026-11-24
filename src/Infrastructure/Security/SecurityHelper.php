@@ -40,9 +40,15 @@ class SecurityHelper
         $lifetime = $config['app']['session_lifetime'] ?? 1800;
 
         if (isset($_SESSION['last_activity']) && (time() - $_SESSION['last_activity'] > $lifetime)) {
+            $wasLoggedIn = isset($_SESSION['user_id']);
             self::destroySession();
-            header('Location: ' . SSOHelper::getCentralLoginUrl());
-            exit();
+            if ($wasLoggedIn) {
+                header('Location: ' . SSOHelper::getCentralLoginUrl());
+                exit();
+            }
+            if (session_status() === PHP_SESSION_NONE) {
+                session_start();
+            }
         }
         $_SESSION['last_activity'] = time();
 
@@ -107,6 +113,11 @@ class SecurityHelper
     public static function getCurrentUserRole(): ?string
     {
         return $_SESSION['role'] ?? null;
+    }
+
+    public static function isAdmin(): bool
+    {
+        return self::isLoggedIn() && hash_equals('super_admin', (string)self::getCurrentUserRole());
     }
 
     public static function requireLogin(): void
