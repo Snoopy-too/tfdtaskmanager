@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-$container = require_once __DIR__ . '/src/bootstrap.php';
+$container = require_once __DIR__ . '/../src/bootstrap.php';
 
 use App\Infrastructure\Security\SecurityHelper;
 use App\Application\Services\TaskService;
@@ -42,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $projects = $projectService->getAllProjects($currentUserId);
 
-require_once __DIR__ . '/templates/header.php';
+require_once __DIR__ . '/../templates/header.php';
 
 // Render single-row sticky-top header
 renderPageHeader('Create New Task', '', '', 'index.php');
@@ -139,5 +139,5 @@ renderPageHeader('Create New Task', '', '', 'index.php');
 </div>
 
 <?php
-require_once __DIR__ . '/templates/footer.php';
+require_once __DIR__ . '/../templates/footer.php';
 ?>

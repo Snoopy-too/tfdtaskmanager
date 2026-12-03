@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-$container = require_once __DIR__ . '/../src/bootstrap.php';
+$container = require_once __DIR__ . '/../../src/bootstrap.php';
 
 use App\Infrastructure\Security\SecurityHelper;
 use App\Application\Services\ProjectService;
@@ -90,7 +90,7 @@ if ($template->getDatasetId()) {
     $dataset = $datasetService->getDatasetById($template->getDatasetId());
 }
 
-require_once __DIR__ . '/../templates/header.php';
+require_once __DIR__ . '/../../templates/header.php';
 ?>
 
 <!-- FabricJS and export libraries -->
@@ -415,4 +415,4 @@ function toggleSidebar(panelId) {
 })();
 </script>
 
-<?php require_once __DIR__ . '/../templates/footer.php'; ?>
+<?php require_once __DIR__ . '/../../templates/footer.php'; ?>

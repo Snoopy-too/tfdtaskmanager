@@ -11,7 +11,7 @@ use App\Application\Services\BgRulebookService;
 use App\Application\Exceptions\ValidationException;
 
 try {
-    $container = require_once __DIR__ . '/src/bootstrap.php';
+    $container = require_once __DIR__ . '/../src/bootstrap.php';
     echo "[TEST] Bootstrap initialized.\n";
 
     $userService = $container->get(UserService::class);

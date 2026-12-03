@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-$container = require_once __DIR__ . '/../src/bootstrap.php';
+$container = require_once __DIR__ . '/../../src/bootstrap.php';
 
 use App\Infrastructure\Security\SecurityHelper;
 use App\Application\Services\ProjectService;
@@ -53,7 +53,7 @@ $templates = $templateService->getTemplatesByProject($rulebook->getProjectId());
 $assets = $assetService->getAssetsByProject($rulebook->getProjectId(), true);
 $glossary = $rulebookService->getGlossaryByProject($rulebook->getProjectId());
 
-require_once __DIR__ . '/../templates/header.php';
+require_once __DIR__ . '/../../templates/header.php';
 ?>
 
 <!-- Google Fonts for Board Game Studio Components -->
@@ -215,4 +215,4 @@ document.addEventListener('keydown', function(e) {
 });
 </script>
 
-<?php require_once __DIR__ . '/../templates/footer.php'; ?>
+<?php require_once __DIR__ . '/../../templates/footer.php'; ?>

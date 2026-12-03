@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-$container = require_once __DIR__ . '/src/bootstrap.php';
+$container = require_once __DIR__ . '/../src/bootstrap.php';
 
 use App\Infrastructure\Security\SecurityHelper;
 use App\Application\Services\ProjectService;
@@ -59,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $projects = $projectService->getAllProjects($currentUserId);
 
-require_once __DIR__ . '/templates/header.php';
+require_once __DIR__ . '/../templates/header.php';
 
 // Prepare header actions
 ob_start();
@@ -274,5 +274,5 @@ renderPageHeader('Projects', count($projects) . ' projects', $headerActionsHtml)
 </div>
 
 <?php
-require_once __DIR__ . '/templates/footer.php';
+require_once __DIR__ . '/../templates/footer.php';
 ?>

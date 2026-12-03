@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-$container = require_once __DIR__ . '/../src/bootstrap.php';
+$container = require_once __DIR__ . '/../../src/bootstrap.php';
 
 use App\Infrastructure\Security\SecurityHelper;
 use App\Application\Services\ProjectService;
@@ -102,7 +102,7 @@ if ($inspectDatasetId) {
     }
 }
 
-require_once __DIR__ . '/../templates/header.php';
+require_once __DIR__ . '/../../templates/header.php';
 
 if ($activeProject) {
     renderPageHeader($activeProject->getName(), 'Datasets', '', 'index.php');
@@ -191,4 +191,4 @@ window.addEventListener('beforeunload', () => {
 
 <?php include __DIR__ . '/views/datasets-modals.php'; ?>
 
-<?php require_once __DIR__ . '/../templates/footer.php'; ?>
+<?php require_once __DIR__ . '/../../templates/footer.php'; ?>

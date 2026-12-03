@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-$container = require_once __DIR__ . '/src/bootstrap.php';
+$container = require_once __DIR__ . '/../src/bootstrap.php';
 
 use App\Infrastructure\Security\SecurityHelper;
 use App\Application\Services\UserService;
@@ -67,7 +67,7 @@ foreach ($users as $u) {
     }
 }
 
-require_once __DIR__ . '/templates/header.php';
+require_once __DIR__ . '/../templates/header.php';
 
 // Prepare header actions
 ob_start();
@@ -239,5 +239,5 @@ renderPageHeader('User Management', $memberCount . ' / 4 Team Members', $headerA
 </div>
 
 <?php
-require_once __DIR__ . '/templates/footer.php';
+require_once __DIR__ . '/../templates/footer.php';
 ?>

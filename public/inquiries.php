@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-$container = require_once __DIR__ . '/src/bootstrap.php';
+$container = require_once __DIR__ . '/../src/bootstrap.php';
 
 use App\Application\Services\ServiceInquiryService;
 use App\Domain\Entities\ServiceInquiry;
@@ -49,7 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $counts = $inquiryService->getStatusCounts();
 $inquiries = $inquiryService->getAllInquiries($selectedStatus);
 
-require_once __DIR__ . '/templates/header.php';
+require_once __DIR__ . '/../templates/header.php';
 
 ob_start();
 ?>
@@ -213,5 +213,5 @@ renderPageHeader('Service Inquiries', ($counts['all'] ?? 0) . ' total', $headerA
 </div>
 
 <?php
-require_once __DIR__ . '/templates/footer.php';
+require_once __DIR__ . '/../templates/footer.php';
 ?>

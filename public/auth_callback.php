@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/src/bootstrap.php';
+require_once __DIR__ . '/../src/bootstrap.php';
 
 use App\Infrastructure\Security\SecurityHelper;
 use App\Infrastructure\Security\SSOHelper;
@@ -18,7 +18,7 @@ if ($sessionState !== '') {
     if ($state === '' || !hash_equals($sessionState, $state)) {
         http_response_code(403);
         $authError = "Authentication failed: OAuth state mismatch.";
-        require __DIR__ . '/templates/access_denied.php';
+        require __DIR__ . '/../templates/access_denied.php';
         exit();
     }
     unset($_SESSION['oauth_state']);
@@ -27,7 +27,7 @@ if ($sessionState !== '') {
 if ($error) {
     http_response_code(403);
     $authError = "Authentication failed: " . SecurityHelper::escape((string)$error);
-    require __DIR__ . '/templates/access_denied.php';
+    require __DIR__ . '/../templates/access_denied.php';
     exit();
 }
 
@@ -73,7 +73,7 @@ $accessToken = $tokenData['access_token'] ?? null;
 if (!$accessToken) {
     http_response_code(403);
     $authError = "Failed to retrieve access token from authorization server.";
-    require __DIR__ . '/templates/access_denied.php';
+    require __DIR__ . '/../templates/access_denied.php';
     exit();
 }
 
@@ -95,7 +95,7 @@ $tfdRole = (string)($userData['role'] ?? 'user');
 if (!$email && !$username) {
     http_response_code(403);
     $authError = "Failed to retrieve user identity from authorization server.";
-    require __DIR__ . '/templates/access_denied.php';
+    require __DIR__ . '/../templates/access_denied.php';
     exit();
 }
 
@@ -103,7 +103,7 @@ if (!$email && !$username) {
 if (!hash_equals('admin', strtolower($tfdRole))) {
     http_response_code(403);
     $authError = "Access restricted: Task Manager is only available to administrators.";
-    require __DIR__ . '/templates/access_denied.php';
+    require __DIR__ . '/../templates/access_denied.php';
     exit();
 }
 
@@ -113,6 +113,6 @@ if (SSOHelper::loginUserByEmailOrUsername((string)$email, $username ? (string)$u
 } else {
     http_response_code(403);
     $authError = "Failed to synchronize user account.";
-    require __DIR__ . '/templates/access_denied.php';
+    require __DIR__ . '/../templates/access_denied.php';
     exit();
 }

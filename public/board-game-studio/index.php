@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-$container = require_once __DIR__ . '/../src/bootstrap.php';
+$container = require_once __DIR__ . '/../../src/bootstrap.php';
 
 // Auto-migration for template lock columns & F10A4-1 component type
 try {
@@ -339,7 +339,7 @@ if ($activeProjectId) {
     }
 }
 
-require_once __DIR__ . '/../templates/header.php';
+require_once __DIR__ . '/../../templates/header.php';
 
 // Prepare Sticky Page Header
 if ($activeProject) {
@@ -578,4 +578,4 @@ if ($activeProject) {
 
 </div>
 
-<?php require_once __DIR__ . '/../templates/footer.php'; ?>
+<?php require_once __DIR__ . '/../../templates/footer.php'; ?>

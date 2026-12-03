@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-$container = require_once __DIR__ . '/src/bootstrap.php';
+$container = require_once __DIR__ . '/../src/bootstrap.php';
 
 use App\Infrastructure\Security\SecurityHelper;
 use App\Application\Services\TaskService;
@@ -21,7 +21,7 @@ $task = $taskService->getTaskById($taskId, $currentUserId);
 
 if (!$task) {
     http_response_code(404);
-    require_once __DIR__ . '/templates/header.php';
+    require_once __DIR__ . '/../templates/header.php';
     renderPageHeader('404 - Task Not Found', '', '', 'index.php');
     ?>
     <div class="page-container">
@@ -36,7 +36,7 @@ if (!$task) {
         </div>
     </div>
     <?php
-    require_once __DIR__ . '/templates/footer.php';
+    require_once __DIR__ . '/../templates/footer.php';
     exit();
 }
 
@@ -106,7 +106,7 @@ foreach ($users as $u) {
 
 $statusLabel = $task->isArchived() ? 'Archived' : $task->getStatus();
 
-require_once __DIR__ . '/templates/header.php';
+require_once __DIR__ . '/../templates/header.php';
 
 // Prepare header action buttons
 ob_start();
@@ -437,5 +437,5 @@ function toggleEditComment(id) {
 </script>
 
 <?php
-require_once __DIR__ . '/templates/footer.php';
+require_once __DIR__ . '/../templates/footer.php';
 ?>

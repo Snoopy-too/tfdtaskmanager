@@ -14,7 +14,7 @@ use App\Infrastructure\Security\SecurityHelper;
 /** @var array<string, string> $allowedServices */
 /** @var array<string, string> $allowedStages */
 
-$themeCssVersion = file_exists(__DIR__ . '/../css/tasks-theme.css') ? (string)filemtime(__DIR__ . '/../css/tasks-theme.css') : '1';
+$themeCssVersion = file_exists(__DIR__ . '/../public/css/tasks-theme.css') ? (string)filemtime(__DIR__ . '/../public/css/tasks-theme.css') : '1';
 ?>
 <!DOCTYPE html>
 <html lang="en" class="scroll-smooth">

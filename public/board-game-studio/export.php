@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-$container = require_once __DIR__ . '/../src/bootstrap.php';
+$container = require_once __DIR__ . '/../../src/bootstrap.php';
 
 use App\Infrastructure\Security\SecurityHelper;
 use App\Application\Services\ProjectService;
@@ -167,7 +167,7 @@ $isA3 = (abs($tmplWidth - 420.0) < 15.0 && abs($tmplHeight - 297.0) < 15.0) || (
 $isLargeTemplate = $isA3 || ($tmplWidth > 215.0 || $tmplHeight > 215.0);
 $autoOrientation = ($tmplWidth > $tmplHeight) ? 'landscape' : 'portrait';
 
-require_once __DIR__ . '/../templates/header.php';
+require_once __DIR__ . '/../../templates/header.php';
 
 if ($activeProject) {
     renderPageHeader($activeProject->getName(), 'Export Sheets', '', 'index.php');
@@ -558,4 +558,4 @@ if ($activeProject) {
     <script src="js/export-handler.js?v=<?php echo filemtime(__DIR__ . '/js/export-handler.js'); ?>"></script>
 <?php endif; ?>
 
-<?php require_once __DIR__ . '/../templates/footer.php'; ?>
+<?php require_once __DIR__ . '/../../templates/footer.php'; ?>

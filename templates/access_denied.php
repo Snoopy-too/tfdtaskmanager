@@ -25,7 +25,7 @@ use App\Infrastructure\Security\SecurityHelper;
     })();
     </script>
     <link rel="stylesheet" href="https://theflyingdutchmen.games/stylesheets/tfd-nav.css">
-    <link rel="stylesheet" href="css/tasks-theme.css?v=<?php echo file_exists(__DIR__ . '/../css/tasks-theme.css') ? filemtime(__DIR__ . '/../css/tasks-theme.css') : '1'; ?>">
+    <link rel="stylesheet" href="css/tasks-theme.css?v=<?php echo file_exists(__DIR__ . '/../public/css/tasks-theme.css') ? filemtime(__DIR__ . '/../public/css/tasks-theme.css') : '1'; ?>">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

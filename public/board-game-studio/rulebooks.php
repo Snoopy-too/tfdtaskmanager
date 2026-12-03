@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-$container = require_once __DIR__ . '/../src/bootstrap.php';
+$container = require_once __DIR__ . '/../../src/bootstrap.php';
 
 use App\Infrastructure\Security\SecurityHelper;
 use App\Application\Services\ProjectService;
@@ -101,7 +101,7 @@ if ($activeProjectId) {
     $glossary = $rulebookService->getGlossaryByProject($activeProjectId);
 }
 
-require_once __DIR__ . '/../templates/header.php';
+require_once __DIR__ . '/../../templates/header.php';
 
 if ($activeProject) {
     renderPageHeader($activeProject->getName(), 'Rulebooks & Glossary', '', 'index.php');
@@ -305,5 +305,5 @@ if ($activeProject) {
 
 <script src="js/rulebooks-page.js?v=<?php echo filemtime(__DIR__ . '/js/rulebooks-page.js'); ?>"></script>
 
-<?php require_once __DIR__ . '/../templates/footer.php'; ?>
+<?php require_once __DIR__ . '/../../templates/footer.php'; ?>
 

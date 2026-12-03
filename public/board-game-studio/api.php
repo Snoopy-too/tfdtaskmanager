@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 header('Content-Type: application/json');
 
-$container = require_once __DIR__ . '/../src/bootstrap.php';
+$container = require_once __DIR__ . '/../../src/bootstrap.php';
 require_once __DIR__ . '/api-datasets.php';
 require_once __DIR__ . '/api-rulebooks.php';
 require_once __DIR__ . '/api-sandboxes.php';
@@ -123,7 +123,7 @@ try {
                 if (preg_match('/^data:image\/(jpeg|png|webp);base64,(.+)$/', $_POST['thumbnail'], $matches)) {
                     $imgRaw = base64_decode($matches[2]);
                     if ($imgRaw !== false && strlen($imgRaw) > 0) {
-                        $projDir = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'board-game-studio' . DIRECTORY_SEPARATOR . $template->getProjectId();
+                        $projDir = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'board-game-studio' . DIRECTORY_SEPARATOR . $template->getProjectId();
                         if (!is_dir($projDir)) {
                             @mkdir($projDir, 0755, true);
                         }
@@ -163,7 +163,7 @@ try {
             if (is_string($thumbData) && preg_match('/^data:image\/(jpeg|png|webp);base64,(.+)$/', $thumbData, $matches)) {
                 $imgRaw = base64_decode($matches[2]);
                 if ($imgRaw !== false && strlen($imgRaw) > 0) {
-                    $projDir = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'board-game-studio' . DIRECTORY_SEPARATOR . $template->getProjectId();
+                    $projDir = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'board-game-studio' . DIRECTORY_SEPARATOR . $template->getProjectId();
                     if (!is_dir($projDir)) {
                         @mkdir($projDir, 0755, true);
                     }
@@ -261,7 +261,7 @@ try {
 
                 // If global asset file is missing in upload folder on disk, fallback to built-in icons directory
                 if ($asset->getProjectId() === null) {
-                    $uploadPath = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'board-game-studio' . DIRECTORY_SEPARATOR . 'global' . DIRECTORY_SEPARATOR . $asset->getStoredFilename();
+                    $uploadPath = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'board-game-studio' . DIRECTORY_SEPARATOR . 'global' . DIRECTORY_SEPARATOR . $asset->getStoredFilename();
                     if (!file_exists($uploadPath)) {
                         $builtInPath = __DIR__ . DIRECTORY_SEPARATOR . 'icons' . DIRECTORY_SEPARATOR . $asset->getOriginalFilename();
                         if (file_exists($builtInPath)) {

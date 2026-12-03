@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-$container = require_once __DIR__ . '/src/bootstrap.php';
+$container = require_once __DIR__ . '/../src/bootstrap.php';
 
 use App\Infrastructure\Security\SecurityHelper;
 use App\Application\Services\TaskService;
@@ -118,7 +118,7 @@ $bugCount = count(array_filter($allTasks, fn($t) => $t->isBug()));
 
 $hasFiltersActive = ($selectedProjectId !== null) || $onlyBugs || ($sortBy !== '');
 
-require_once __DIR__ . '/templates/header.php';
+require_once __DIR__ . '/../templates/header.php';
 
 // Prepare Single-Row Sticky Header Actions
 ob_start();
@@ -458,5 +458,5 @@ renderPageHeader('Tasks', $subtitle, $headerActionsHtml);
 </div>
 
 <?php
-require_once __DIR__ . '/templates/footer.php';
+require_once __DIR__ . '/../templates/footer.php';
 ?>

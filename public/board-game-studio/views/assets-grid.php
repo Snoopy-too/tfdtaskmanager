@@ -139,7 +139,7 @@ $activeProjectId = $activeProjectId ?? null;
                 $fileUrl = '../uploads/board-game-studio/' . $folderName . '/' . $asset->getStoredFilename();
 
                 // Fallback check: if file is not in uploads, ensure it gets copied and fall back to built-in icons
-                $uploadsBaseDir = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'board-game-studio' . DIRECTORY_SEPARATOR . $folderName;
+                $uploadsBaseDir = dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'board-game-studio' . DIRECTORY_SEPARATOR . $folderName;
                 $targetDiskPath = $uploadsBaseDir . DIRECTORY_SEPARATOR . $asset->getStoredFilename();
                 $builtInIconPath = __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'icons' . DIRECTORY_SEPARATOR . $asset->getOriginalFilename();
 

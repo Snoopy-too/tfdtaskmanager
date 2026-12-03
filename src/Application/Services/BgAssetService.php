@@ -53,7 +53,7 @@ class BgAssetService
      */
     public function syncBuiltinGlobalIcons(int $uploadedByUserId = 1): int
     {
-        $iconsDir = dirname(dirname(dirname(__DIR__))) . DIRECTORY_SEPARATOR . 'board-game-studio' . DIRECTORY_SEPARATOR . 'icons';
+        $iconsDir = dirname(dirname(dirname(__DIR__))) . DIRECTORY_SEPARATOR . 'public' . DIRECTORY_SEPARATOR . 'board-game-studio' . DIRECTORY_SEPARATOR . 'icons';
         if (!is_dir($iconsDir)) {
             return 0;
         }

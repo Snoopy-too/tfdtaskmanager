@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Hosts Setup Mode (Staging) and Play Mode (Solo + Authoritative Multiplayer).
  */
 
-$container = require_once __DIR__ . '/../src/bootstrap.php';
+$container = require_once __DIR__ . '/../../src/bootstrap.php';
 
 use App\Application\Services\BgAssetService;
 use App\Application\Services\BgDatasetService;
@@ -100,7 +100,7 @@ $assetUrlFor = static function ($a): string {
     $folder = $a->getProjectId() === null ? 'global' : (string)$a->getProjectId();
     $url = '../uploads/board-game-studio/' . $folder . '/' . $a->getStoredFilename();
     if ($a->getProjectId() === null) {
-        $uploadPath = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'board-game-studio' . DIRECTORY_SEPARATOR . 'global' . DIRECTORY_SEPARATOR . $a->getStoredFilename();
+        $uploadPath = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'board-game-studio' . DIRECTORY_SEPARATOR . 'global' . DIRECTORY_SEPARATOR . $a->getStoredFilename();
         if (!file_exists($uploadPath)) {
             $builtInPath = __DIR__ . DIRECTORY_SEPARATOR . 'icons' . DIRECTORY_SEPARATOR . $a->getOriginalFilename();
             if (file_exists($builtInPath)) {
@@ -133,7 +133,7 @@ foreach ($rawTemplates as $tpl) {
     $w = max(80, (int)round($tpl->getCanvasWidthPx() / 4));
     $h = max(80, (int)round($tpl->getCanvasHeightPx() / 4));
 
-    $thumbFile = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'board-game-studio' . DIRECTORY_SEPARATOR . $tpl->getProjectId() . DIRECTORY_SEPARATOR . 'tpl_thumb_' . $tpl->getId() . '.jpg';
+    $thumbFile = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'board-game-studio' . DIRECTORY_SEPARATOR . $tpl->getProjectId() . DIRECTORY_SEPARATOR . 'tpl_thumb_' . $tpl->getId() . '.jpg';
     $thumbUrl = file_exists($thumbFile) ? ('../uploads/board-game-studio/' . $tpl->getProjectId() . '/tpl_thumb_' . $tpl->getId() . '.jpg') : null;
 
     if (in_array($compType, [3, 5, 6, 7, 8], true)) {
@@ -334,7 +334,7 @@ $importedAssetsPayload = [
     ],
 ];
 
-require_once __DIR__ . '/../templates/header.php';
+require_once __DIR__ . '/../../templates/header.php';
 ?>
 
 <link rel="stylesheet" href="css/sandbox.css?v=<?php echo file_exists(__DIR__ . '/css/sandbox.css') ? filemtime(__DIR__ . '/css/sandbox.css') : '1'; ?>">
@@ -469,4 +469,4 @@ require_once __DIR__ . '/../templates/header.php';
 <script src="js/sandbox/multiplayerSync.js?v=<?php echo file_exists(__DIR__ . '/js/sandbox/multiplayerSync.js') ? filemtime(__DIR__ . '/js/sandbox/multiplayerSync.js') : '1'; ?>"></script>
 <script src="js/sandbox/SandboxWorkspace.js?v=<?php echo file_exists(__DIR__ . '/js/sandbox/SandboxWorkspace.js') ? filemtime(__DIR__ . '/js/sandbox/SandboxWorkspace.js') : '1'; ?>"></script>
 
-<?php require_once __DIR__ . '/../templates/footer.php'; ?>
+<?php require_once __DIR__ . '/../../templates/footer.php'; ?>

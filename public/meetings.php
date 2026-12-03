@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-$container = require_once __DIR__ . '/src/bootstrap.php';
+$container = require_once __DIR__ . '/../src/bootstrap.php';
 
 use App\Infrastructure\Security\SecurityHelper;
 use App\Application\Services\MeetingService;
@@ -49,7 +49,7 @@ foreach ($users as $u) {
     $userMap[$u->getId()] = $u->getName();
 }
 
-require_once __DIR__ . '/templates/header.php';
+require_once __DIR__ . '/../templates/header.php';
 
 // Prepare header actions
 ob_start();
@@ -215,5 +215,5 @@ renderPageHeader('Div/Dev Meetings', count($meetings) . ' meetings', $headerActi
 </div>
 
 <?php
-require_once __DIR__ . '/templates/footer.php';
+require_once __DIR__ . '/../templates/footer.php';
 ?>

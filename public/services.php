@@ -4,7 +4,7 @@ declare(strict_types=1);
 use App\Container\DIContainer;
 
 if (!isset($container) || !($container instanceof DIContainer)) {
-    $container = require __DIR__ . '/src/bootstrap.php';
+    $container = require __DIR__ . '/../src/bootstrap.php';
 }
 
 use App\Application\Exceptions\ValidationException;
@@ -110,4 +110,4 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (($_POST['action'] ?? '') === 'subm
 $allowedServices = ServiceInquiry::ALLOWED_SERVICES;
 $allowedStages = ServiceInquiry::ALLOWED_STAGES;
 
-require __DIR__ . '/templates/services_landing.php';
+require __DIR__ . '/../templates/services_landing.php';

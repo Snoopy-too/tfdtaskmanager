@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-$container = require_once __DIR__ . '/src/bootstrap.php';
+$container = require_once __DIR__ . '/../src/bootstrap.php';
 
 use App\Infrastructure\Security\SecurityHelper;
 use App\Application\Services\TaskService;
@@ -65,7 +65,7 @@ foreach ($users as $u) {
 
 $hasFiltersActive = ($selectedProjectId !== null) || $onlyBugs || ($sortBy !== '');
 
-require_once __DIR__ . '/templates/header.php';
+require_once __DIR__ . '/../templates/header.php';
 
 // Render sticky-top header
 $subtitle = ($selectedProjectId !== null && $activeProj)
@@ -204,5 +204,5 @@ renderPageHeader('Task Archive', $subtitle);
 </div>
 
 <?php
-require_once __DIR__ . '/templates/footer.php';
+require_once __DIR__ . '/../templates/footer.php';
 ?>

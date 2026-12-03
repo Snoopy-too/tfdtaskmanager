@@ -11,7 +11,7 @@ declare(strict_types=1);
  */
 
 // ===== CONFIGURATION =====
-$deploy_config = __DIR__ . '/config/.env.deploy';
+$deploy_config = __DIR__ . '/../config/.env.deploy';
 if (!file_exists($deploy_config)) {
     http_response_code(500);
     die('Deployment configuration not found. Copy config/EXAMPLE.env.deploy to config/.env.deploy');
@@ -32,7 +32,7 @@ ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 
 // Set up logging
-$log_file = __DIR__ . '/deploy.log';
+$log_file = __DIR__ . '/../deploy.log';
 
 function log_message(string $message): void {
     global $log_file;
@@ -75,7 +75,7 @@ function get_header(string $name): string {
 }
 
 function execute_deployment(string $branch): array {
-    chdir(__DIR__);
+    chdir(dirname(__DIR__));
     $allOutput = [];
 
     // Ensure working tree is clean so git pull never gets blocked by unstaged or untracked changes

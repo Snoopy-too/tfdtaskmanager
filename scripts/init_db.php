@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 // Database initialization and seeding script
-$config = require __DIR__ . '/config.php';
+$config = require __DIR__ . '/../config.php';
 
 $dbConfig = $config['db'];
 $dsn = sprintf('mysql:host=%s;charset=%s', $dbConfig['host'], $dbConfig['charset']);

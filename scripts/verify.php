@@ -9,7 +9,7 @@ use App\Application\Services\TaskService;
 use App\Infrastructure\Security\SecurityHelper;
 
 try {
-    $container = require_once __DIR__ . '/src/bootstrap.php';
+    $container = require_once __DIR__ . '/../src/bootstrap.php';
     echo "1. Bootstrap and autoloader loaded successfully.\n";
 
     $userService = $container->get(UserService::class);

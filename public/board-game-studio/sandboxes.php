@@ -5,7 +5,7 @@ declare(strict_types=1);
  * Sandbox Manager View (spec §2): list, create, open, and delete a project's playtest sandboxes.
  */
 
-$container = require_once __DIR__ . '/../src/bootstrap.php';
+$container = require_once __DIR__ . '/../../src/bootstrap.php';
 
 use App\Application\Exceptions\ResourceLockedException;
 use App\Application\Exceptions\ValidationException;
@@ -85,7 +85,7 @@ $activeRooms = $activeProjectId !== null ? $sandboxService->getActiveRoomsForPro
 $publications = $activeProjectId !== null ? $sandboxService->getPublicationsForProject($activeProjectId) : [];
 $lobbyPublicUrl = $sandboxService->getLobbyPublicUrl();
 
-require_once __DIR__ . '/../templates/header.php';
+require_once __DIR__ . '/../../templates/header.php';
 
 if ($activeProject) {
     renderPageHeader($activeProject->getName(), 'Playtest Sandbox', '', 'index.php');
@@ -378,4 +378,4 @@ if ($activeProject) {
     <?php endif; ?>
 </div>
 
-<?php require_once __DIR__ . '/../templates/footer.php'; ?>
+<?php require_once __DIR__ . '/../../templates/footer.php'; ?>

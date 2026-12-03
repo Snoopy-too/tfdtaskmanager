@@ -304,7 +304,7 @@ $isUsersActive = !$in_studio && ($current_page === 'users.php');
         }
     </style>
     <!-- Tasks Universal Theme Integration Stylesheet -->
-    <link rel="stylesheet" href="<?php echo $base_url; ?>css/tasks-theme.css?v=<?php echo file_exists(__DIR__ . '/../css/tasks-theme.css') ? filemtime(__DIR__ . '/../css/tasks-theme.css') : '1'; ?>">
+    <link rel="stylesheet" href="<?php echo $base_url; ?>css/tasks-theme.css?v=<?php echo file_exists(__DIR__ . '/../public/css/tasks-theme.css') ? filemtime(__DIR__ . '/../public/css/tasks-theme.css') : '1'; ?>">
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
     <script>
