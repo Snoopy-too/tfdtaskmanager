@@ -21,4 +21,13 @@ return [
         'timeout' => 30,
         'verify_tls' => true,
     ],
+    'mail' => [
+        // Optional — if omitted, falls back to sibling ../home/.env EMAIL_USER / EMAIL_PASSWORD
+        'host' => 'smtp.gmail.com',
+        'port' => 587,
+        'username' => '',
+        'password' => '',
+        'from' => '',
+        'to' => '', // Defaults to username
+    ],
 ];

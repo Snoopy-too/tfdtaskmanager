@@ -6,14 +6,17 @@ namespace App\Application\Services;
 use App\Application\Exceptions\ValidationException;
 use App\Domain\Entities\ServiceInquiry;
 use App\Domain\Repositories\ServiceInquiryRepositoryInterface;
+use App\Infrastructure\Mail\SmtpMailer;
 
 class ServiceInquiryService
 {
     private ServiceInquiryRepositoryInterface $repository;
+    private ?SmtpMailer $mailer;
 
-    public function __construct(ServiceInquiryRepositoryInterface $repository)
+    public function __construct(ServiceInquiryRepositoryInterface $repository, ?SmtpMailer $mailer = null)
     {
         $this->repository = $repository;
+        $this->mailer = $mailer;
     }
 
     /**
@@ -83,7 +86,45 @@ class ServiceInquiryService
             ServiceInquiry::STATUS_NEW
         );
 
-        return $this->repository->save($inquiry);
+        $saved = $this->repository->save($inquiry);
+        $this->notifyByEmail($saved);
+        return $saved;
+    }
+
+    private function notifyByEmail(ServiceInquiry $inquiry): void
+    {
+        if ($this->mailer === null || !$this->mailer->isConfigured()) {
+            return;
+        }
+
+        $serviceLabels = array_map(
+            static fn(string $slug): string => ServiceInquiry::ALLOWED_SERVICES[$slug] ?? $slug,
+            $inquiry->getServices()
+        );
+        $stageLabel = ServiceInquiry::ALLOWED_STAGES[$inquiry->getStage()] ?? $inquiry->getStage();
+        $projectLabel = $inquiry->getProjectTitle() !== '' ? $inquiry->getProjectTitle() : 'Untitled Project';
+
+        $subject = sprintf('[TFD Studio Inquiry] %s — %s', $projectLabel, $inquiry->getName());
+        $body = implode("\n", [
+            'New Studio Services inquiry received:',
+            '',
+            'Name: ' . $inquiry->getName(),
+            'Email: ' . $inquiry->getEmail(),
+            'Game / Project: ' . $projectLabel,
+            'Stage: ' . $stageLabel,
+            'Services: ' . implode(', ', $serviceLabels),
+            '',
+            'Details:',
+            $inquiry->getDetails(),
+            '',
+            'View in Task Manager: https://tasks.theflyingdutchmen.games/inquiries.php',
+        ]);
+
+        try {
+            $this->mailer->send($subject, $body, $inquiry->getEmail());
+        } catch (\Throwable $e) {
+            error_log('ServiceInquiryService email notification failed: ' . $e->getMessage());
+        }
     }
 
     /**

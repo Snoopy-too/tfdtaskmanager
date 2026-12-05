@@ -11,10 +11,10 @@ final class ServiceInquiry
 
     /** @var array<string, string> */
     public const ALLOWED_SERVICES = [
-        'prototyping' => 'Tabletop Prototyping',
-        'rulebook' => 'Manual & Rulebook Writing',
-        'design' => 'Game & Graphic Design',
-        '3d_printing' => '3D Printing & Custom Components',
+        'components' => 'Custom Board Game Components',
+        'prototyping' => 'Full Tabletop Prototype',
+        'online_playtest' => 'Online Multiplayer Version',
+        'rulebook' => 'Rulebook / Walkthrough Layout',
     ];
 
     /** @var array<string, string> */
